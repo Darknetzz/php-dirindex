@@ -165,6 +165,85 @@ function minifyStyleScriptBlocks(string $chunk): string
     ) ?? $chunk;
 }
 
+/**
+ * Conservative minify for a fragment of a <script>/<style> body that is split by an
+ * inline PHP tag. Line breaks are kept so `//` comments and ASI stay safe, and the
+ * whitespace touching the PHP tag on either side is kept (as one character).
+ */
+function minifyRawTextFragment(string $text, bool $isScript): string
+{
+    if (trim($text) === '') {
+        return $text === '' ? '' : (str_contains($text, "\n") ? "\n" : ' ');
+    }
+    preg_match('/^\s*/', $text, $lead);
+    preg_match('/\s*$/', $text, $trail);
+    $body = substr($text, strlen($lead[0]), strlen($text) - strlen($lead[0]) - strlen($trail[0]));
+    if ($isScript) {
+        // Drop whole-line // comments that end inside this fragment (never the last line,
+        // which a following PHP tag may continue).
+        $body = preg_replace('#^[ \t]*//[^\n]*\n#m', '', $body . "\n") ?? $body;
+        $body = substr($body, 0, -1);
+    }
+    $collapse = static fn(string $ws): string => $ws === '' ? '' : (str_contains($ws, "\n") ? "\n" : ' ');
+    if (!$isScript) {
+        return $collapse($lead[0]) . minifyCss($body) . $collapse($trail[0]);
+    }
+    $lines = array_filter(array_map('trim', explode("\n", $body)), static fn(string $l): bool => $l !== '');
+
+    return $collapse($lead[0]) . implode("\n", $lines) . $collapse($trail[0]);
+}
+
+/**
+ * Minify one HTML chunk (text between PHP tags). $rawState carries an open
+ * <script>/<style>/<pre>/<textarea> across chunks, so a block interrupted by an
+ * inline PHP tag is never treated as plain HTML (whitespace-collapsed onto one line).
+ */
+function minifyHtmlChunk(string $chunk, string &$rawState): string
+{
+    $out = '';
+    $pos = 0;
+    $len = strlen($chunk);
+
+    while ($pos < $len) {
+        if ($rawState === '') {
+            if (!preg_match('#<(script|style|pre|textarea)\b[^>]*>#i', $chunk, $m, PREG_OFFSET_CAPTURE, $pos)) {
+                $out .= minifyHtmlBlock(substr($chunk, $pos));
+                break;
+            }
+            $tagEnd = $m[0][1] + strlen($m[0][0]);
+            $tag = strtolower($m[1][0]);
+            $close = stripos($chunk, '</' . $tag . '>', $tagEnd);
+            if ($close !== false) {
+                // Complete block inside this chunk: original full minification.
+                $blockEnd = $close + strlen('</' . $tag . '>');
+                $html = minifyHtmlBlock(substr($chunk, $pos, $m[0][1] - $pos));
+                $out .= $html . minifyStyleScriptBlocks(substr($chunk, $m[0][1], $blockEnd - $m[0][1]));
+                $pos = $blockEnd;
+                continue;
+            }
+            $out .= minifyHtmlBlock(substr($chunk, $pos, $tagEnd - $pos));
+            $rawState = $tag;
+            $pos = $tagEnd;
+            continue;
+        }
+
+        $close = stripos($chunk, '</' . $rawState . '>', $pos);
+        $part = $close === false ? substr($chunk, $pos) : substr($chunk, $pos, $close - $pos);
+        if ($rawState === 'script' || $rawState === 'style') {
+            $out .= minifyRawTextFragment($part, $rawState === 'script');
+        } else {
+            $out .= $part;
+        }
+        if ($close === false) {
+            break;
+        }
+        $pos = $close;
+        $rawState = '';
+    }
+
+    return $out;
+}
+
 function minifyInlinePhpBlock(string $code, string $openTag): string
 {
     $min = minifyPhpCode($code);
@@ -256,6 +335,7 @@ function buildMinifiedPhp(string $source): string
 
     $inPhp = true;
     $isMainPhpBlock = true;
+    $rawState = '';
     $lastOpenTag = '<?php';
 
     while ($pos < $len) {
@@ -279,10 +359,7 @@ function buildMinifiedPhp(string $source): string
 
         if (preg_match('/<\?(?:php|=)/', $source, $m, PREG_OFFSET_CAPTURE, $pos)) {
             $open = $m[0][1];
-            $html = substr($source, $pos, $open - $pos);
-            $html = minifyStyleScriptBlocks($html);
-            $html = minifyHtmlBlock($html);
-            $out .= $html;
+            $out .= minifyHtmlChunk(substr($source, $pos, $open - $pos), $rawState);
             $out .= $m[0][0];
             $lastOpenTag = $m[0][0];
             $pos = $open + strlen($m[0][0]);
@@ -290,9 +367,7 @@ function buildMinifiedPhp(string $source): string
             continue;
         }
 
-        $html = substr($source, $pos);
-        $html = minifyStyleScriptBlocks($html);
-        $out .= minifyHtmlBlock($html);
+        $out .= minifyHtmlChunk(substr($source, $pos), $rawState);
         break;
     }
 

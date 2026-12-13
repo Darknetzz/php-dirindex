@@ -82,6 +82,7 @@ php -r "echo password_hash('change-me', PASSWORD_DEFAULT), PHP_EOL;"
 - Minifies inline `<style>` / `<script>` blocks and `$css = '…'` string literals
 - Collapses HTML whitespace outside `<pre>`, `<textarea>`, `<script>`, and `<style>`
 - Preserves required whitespace after inline `<?php` tags (e.g. `<?php if` must not become `<?phpif`)
+- Tracks `<script>` / `<style>` / `<pre>` / `<textarea>` blocks across inline PHP tags: a block split by `<?= … ?>` is minified per fragment (JS keeps line breaks and drops whole-line `//` comments; CSS runs through the CSS minifier) instead of being collapsed as HTML
 - Runs `php -l` and rejects broken inline-PHP patterns (`<?phpif`, etc.)
 
 Typical size reduction: ~25% raw, ~10–15% gzipped. Behavior is identical to `index.php`; settings (`.dirindex.sqlite` / `.dirindex.json`) are stored next to whichever file is deployed.
