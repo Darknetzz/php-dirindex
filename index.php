@@ -4473,7 +4473,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         <?= dirindexHeroStyleCss() ?>
 
         .page {
-            max-width: 960px;
+            max-width: min(1280px, calc(100vw - 2rem));
             margin: 1.5rem auto;
             padding: 1.35rem 1.35rem 1.5rem;
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -4532,10 +4532,10 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         }
         .btn-settings:hover { color: var(--text); background: var(--hover); border-color: var(--text-muted); }
         .btn-settings svg { width: 1.15rem; height: 1.15rem; }
-        .entry-share {
+        .entry-menu { position: relative; flex: 0 0 auto; }
+        .entry-menu-btn {
             width: 1.75rem;
             height: 1.75rem;
-            flex: 0 0 auto;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -4547,53 +4547,49 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             opacity: 0;
             transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
         }
-        .entry-delete {
-            width: 1.75rem;
-            height: 1.75rem;
-            flex: 0 0 auto;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+        .entry-menu-btn svg { width: 0.95rem; height: 0.95rem; }
+        .listing tr:hover .entry-menu-btn,
+        .entry-menu-btn:focus-visible,
+        .entry-menu-btn[aria-expanded="true"] { opacity: 1; }
+        .entry-menu-btn:hover,
+        .entry-menu-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent-dim); background: var(--bg); }
+        .entry-menu-list {
+            position: fixed;
+            z-index: 1000;
+            min-width: 12rem;
+            padding: 0.3rem;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 7px;
-            color: var(--text-muted);
-            background: transparent;
-            cursor: pointer;
-            opacity: 0;
-            transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+            border-radius: 10px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
         }
-        .listing tr:hover .entry-share,
-        .listing tr:hover .entry-delete,
-        .listing tr:hover .entry-copy-share,
-        .listing tr:hover .entry-copy-download,
-        .entry-share:focus-visible,
-        .entry-delete:focus-visible,
-        .entry-copy-share:focus-visible,
-        .entry-copy-download:focus-visible { opacity: 1; }
-        .entry-share:hover,
-        .entry-copy-share:hover,
-        .entry-copy-download:hover { color: var(--accent); border-color: var(--accent-dim); background: var(--bg); }
-        .entry-delete:hover { color: #f87171; border-color: color-mix(in srgb, #f87171 45%, var(--border)); background: color-mix(in srgb, #f87171 10%, var(--bg)); }
-        .entry-share svg,
-        .entry-delete svg,
-        .entry-copy-share svg,
-        .entry-copy-download svg { width: 0.95rem; height: 0.95rem; }
-        .entry-copy-share,
-        .entry-copy-download {
-            width: 1.75rem;
-            height: 1.75rem;
-            flex: 0 0 auto;
-            display: inline-flex;
+        .entry-menu-list[hidden] { display: none; }
+        .entry-menu-item {
+            display: flex;
             align-items: center;
-            justify-content: center;
-            border: 1px solid var(--border);
-            border-radius: 7px;
-            color: var(--text-muted);
+            gap: 0.6rem;
+            width: 100%;
+            padding: 0.45rem 0.6rem;
+            border: 0;
+            border-radius: 6px;
             background: transparent;
+            color: var(--text);
+            font: inherit;
+            font-size: 0.85rem;
+            text-align: left;
+            white-space: nowrap;
             cursor: pointer;
-            opacity: 0;
-            transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
         }
+        .entry-menu-item svg { width: 0.95rem; height: 0.95rem; flex-shrink: 0; color: var(--text-muted); }
+        .entry-menu-item:hover,
+        .entry-menu-item:focus-visible { background: var(--hover); outline: none; }
+        .entry-menu-item:hover svg { color: var(--accent); }
+        .entry-menu-item--danger { color: #f87171; }
+        .entry-menu-item--danger svg,
+        .entry-menu-item--danger:hover svg { color: #f87171; }
+        .entry-menu-item--danger:hover { background: color-mix(in srgb, #f87171 10%, transparent); }
         .name-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
         .share-created-links { display: flex; flex-direction: column; gap: 0.85rem; }
         .share-created-row label {
@@ -6679,28 +6675,45 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                                     <span class="entry-name" title="<?= h($item['name']) ?>"><?= h($item['name']) ?></span><?php if (!empty($item['isBrokenLink'])): ?><span class="entry-broken-badge">broken</span><?php endif; ?>
                                 </a>
                                 <div class="name-actions">
-                                <?php if ($authenticated && !$inShareMode && $deleteEnabled): ?>
-                                <button type="button" class="entry-delete" data-delete-path="<?= h($item['path']) ?>" data-delete-name="<?= h($item['name']) ?>" data-is-dir="<?= $item['isDir'] ? '1' : '0' ?>" aria-label="Delete <?= h($item['name']) ?>" title="Delete">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                                </button>
-                                <?php endif; ?>
-                                <?php if ($authenticated && !$inShareMode && $sharesAvailable && empty($item['isBrokenLink'])): ?>
                                 <?php
-                                    $entryShareLinks = $shareLinksByPath[$item['path']] ?? null;
+                                    $entryMenuDelete = $authenticated && !$inShareMode && $deleteEnabled;
+                                    $entryMenuShare = $authenticated && !$inShareMode && $sharesAvailable && empty($item['isBrokenLink']);
+                                    $entryShareLinks = $entryMenuShare ? ($shareLinksByPath[$item['path']] ?? null) : null;
                                     $entryShareUrl = $entryShareLinks['shareUrl'] ?? '';
                                     $entryShareDownloadUrl = (!$item['isDir'] && !empty($entryShareLinks['downloadUrl'])) ? $entryShareLinks['downloadUrl'] : '';
                                 ?>
-                                <button type="button" class="entry-share" data-share-path="<?= h($item['path']) ?>" data-share-type="<?= h($item['isDir'] ? 'dir' : 'file') ?>" aria-label="Share <?= h($item['name']) ?>" title="Create share link">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-                                </button>
-                                <button type="button" class="entry-copy-share" data-share-path="<?= h($item['path']) ?>" data-share-type="<?= h($item['isDir'] ? 'dir' : 'file') ?>"<?php if ($entryShareUrl !== ''): ?> data-share-url="<?= h($entryShareUrl) ?>"<?php endif; ?> aria-label="Copy share link for <?= h($item['name']) ?>" title="<?= $entryShareUrl !== '' ? 'Copy share link' : 'Create a share link first' ?>">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                                </button>
-                                <?php if (!$item['isDir']): ?>
-                                <button type="button" class="entry-copy-download" data-share-path="<?= h($item['path']) ?>" data-share-type="file"<?php if ($entryShareDownloadUrl !== ''): ?> data-download-url="<?= h($entryShareDownloadUrl) ?>"<?php endif; ?> aria-label="Copy download link for <?= h($item['name']) ?>" title="<?= $entryShareDownloadUrl !== '' ? 'Copy download link' : 'Create a share link first' ?>">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                </button>
-                                <?php endif; ?>
+                                <?php if ($entryMenuDelete || $entryMenuShare): ?>
+                                <div class="entry-menu">
+                                    <button type="button" class="entry-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for <?= h($item['name']) ?>" title="More actions">
+                                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                                    </button>
+                                    <div class="entry-menu-list" role="menu" hidden>
+                                        <?php if ($entryMenuShare): ?>
+                                        <button type="button" role="menuitem" class="entry-menu-item entry-share" data-share-path="<?= h($item['path']) ?>" data-share-type="<?= h($item['isDir'] ? 'dir' : 'file') ?>">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                                            <span class="entry-menu-label">Create share link</span>
+                                        </button>
+                                        <?php if ($entryShareUrl !== ''): ?>
+                                        <button type="button" role="menuitem" class="entry-menu-item entry-copy-share" data-share-path="<?= h($item['path']) ?>" data-share-type="<?= h($item['isDir'] ? 'dir' : 'file') ?>" data-share-url="<?= h($entryShareUrl) ?>">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                            <span class="entry-menu-label">Copy share link</span>
+                                        </button>
+                                        <?php endif; ?>
+                                        <?php if ($entryShareDownloadUrl !== ''): ?>
+                                        <button type="button" role="menuitem" class="entry-menu-item entry-copy-download" data-share-path="<?= h($item['path']) ?>" data-share-type="file" data-download-url="<?= h($entryShareDownloadUrl) ?>">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                            <span class="entry-menu-label">Copy download link</span>
+                                        </button>
+                                        <?php endif; ?>
+                                        <?php endif; ?>
+                                        <?php if ($entryMenuDelete): ?>
+                                        <button type="button" role="menuitem" class="entry-menu-item entry-menu-item--danger entry-delete" data-delete-path="<?= h($item['path']) ?>" data-delete-name="<?= h($item['name']) ?>" data-is-dir="<?= $item['isDir'] ? '1' : '0' ?>">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                                            <span class="entry-menu-label">Delete</span>
+                                        </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
                                 <?php endif; ?>
                                 <?php if ((!$inShareMode || $item['isDir']) && empty($item['isBrokenLink'])): ?>
                                 <a class="entry-open-new" href="<?= h($newTabUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Open <?= h($item['name']) ?> in new tab" title="Open in new tab">
@@ -7636,6 +7649,65 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             toggle.textContent = isOpen ? 'Hide upload' : 'Upload';
         });
+    })();
+
+    (function() {
+        var openBtn = null;
+        var openList = null;
+        var openListHome = null;
+        function closeMenu() {
+            if (!openBtn) return;
+            openList.hidden = true;
+            if (openListHome) openListHome.appendChild(openList);
+            openBtn.setAttribute('aria-expanded', 'false');
+            openBtn = null;
+            openList = null;
+            openListHome = null;
+        }
+        function openMenu(btn) {
+            closeMenu();
+            var list = btn.parentNode.querySelector('.entry-menu-list');
+            if (!list) return;
+            openListHome = list.parentNode;
+            document.body.appendChild(list);
+            list.hidden = false;
+            var r = btn.getBoundingClientRect();
+            var w = list.offsetWidth, hgt = list.offsetHeight;
+            var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+            var top = r.bottom + 4;
+            if (top + hgt > window.innerHeight - 8) top = Math.max(8, r.top - hgt - 4);
+            list.style.left = left + 'px';
+            list.style.top = top + 'px';
+            btn.setAttribute('aria-expanded', 'true');
+            openBtn = btn;
+            openList = list;
+            var first = list.querySelector('.entry-menu-item');
+            if (first) first.focus({ preventScroll: true });
+        }
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.entry-menu-btn');
+            if (btn) {
+                e.preventDefault();
+                if (openBtn === btn) closeMenu(); else openMenu(btn);
+                return;
+            }
+            var item = e.target.closest('.entry-menu-item');
+            if (item) {
+                var isCopy = item.classList.contains('entry-copy-share') || item.classList.contains('entry-copy-download');
+                if (isCopy) setTimeout(closeMenu, 700); else closeMenu();
+                return;
+            }
+            if (openBtn && !e.target.closest('.entry-menu-list')) closeMenu();
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && openBtn) {
+                var btn = openBtn;
+                closeMenu();
+                btn.focus();
+            }
+        });
+        window.addEventListener('scroll', closeMenu, true);
+        window.addEventListener('resize', closeMenu);
     })();
 
     (function() {
@@ -9666,7 +9738,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         function copyUrlFromButton(btn, url) {
             if (!btn || !url) return;
             copyText(url).then(function() {
-                var label = btn.querySelector('.btn-share-sm-label, .modal-action-btn-label');
+                var label = btn.querySelector('.btn-share-sm-label, .modal-action-btn-label, .entry-menu-label');
                 if (label) {
                     flashCopyLabel(label);
                     return;

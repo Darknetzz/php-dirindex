@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Rolling dev release** — `scripts/dev-release.sh` now moves the `dev-rolling` tag to the released commit (GitHub first, then `origin`); before, the tag stayed on the commit where the release was first created
 - **Hook installer** — push alias is path-independent (survives repo moves); stale absolute-path aliases are refreshed automatically; `--force` overwrites unrelated custom config
 - **Listing names stay on one line** — file/folder names no longer wrap (icon no longer drops above the name); long names are truncated with an ellipsis and show the full name on hover
+- **Row actions menu** — delete and share actions in listing rows moved into a three-dot menu (only "Open in new tab" stays inline); copy-link items appear only once a share link exists, removing the duplicate "Create share link" buttons
+- **Wider page** — content width raised from 960px to 1280px
 
 ### Fixed
 
