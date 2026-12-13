@@ -5000,8 +5000,10 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             align-items: center;
             gap: 0.5rem;
             min-width: 0;
-            flex-wrap: wrap;
+            max-width: 100%;
+            flex-wrap: nowrap;
         }
+        .listing td.name { width: 100%; max-width: 0; }
         .listing .name a:hover { filter: brightness(1.12); }
         .listing .name.ft-type--dir a { color: var(--ft-dir); }
         .listing .name.ft-type--archive a { color: var(--ft-archive); }
@@ -5038,7 +5040,9 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .listing .name a.file-binary { cursor: pointer; }
         .entry-name {
             min-width: 0;
-            word-break: break-word;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .name-content {
             display: flex;
@@ -6672,7 +6676,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                                     <?php else: ?>
                                     <?= fileTypeIconHtml($item['ext'], $item['isDir'], true) ?>
                                     <?php endif; ?>
-                                    <span class="entry-name"><?= h($item['name']) ?></span><?php if (!empty($item['isBrokenLink'])): ?><span class="entry-broken-badge">broken</span><?php endif; ?>
+                                    <span class="entry-name" title="<?= h($item['name']) ?>"><?= h($item['name']) ?></span><?php if (!empty($item['isBrokenLink'])): ?><span class="entry-broken-badge">broken</span><?php endif; ?>
                                 </a>
                                 <div class="name-actions">
                                 <?php if ($authenticated && !$inShareMode && $deleteEnabled): ?>
