@@ -5292,6 +5292,29 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .listing td.owner, .listing th.owner { white-space: nowrap; }
         .listing .col-perms { min-width: 6.5rem; }
         .listing td.perms, .listing th.perms { white-space: nowrap; }
+        .listing-table-scroll { overflow-x: auto; }
+        .btn-listing-tool, .listing-col-picker-btn { white-space: nowrap; }
+        @media (hover: none) {
+            .entry-menu-btn { opacity: 1; }
+            .entry-open-new { display: none; }
+        }
+        @media (max-width: 640px) {
+            header {
+                flex-direction: column-reverse;
+                align-items: stretch;
+                gap: 0.75rem;
+            }
+            .header-actions { justify-content: flex-end; }
+            .listing-toolbar { flex-wrap: wrap; }
+            .listing-toolbar-start { flex: 1 1 100%; }
+            .listing-search { flex: 1 1 100%; }
+            .listing-search-input { width: 100%; max-width: none; }
+            .listing-toolbar .btn-listing-tool { flex: 1 1 auto; justify-content: center; }
+            .listing td { padding-left: 0.75rem; padding-right: 0.75rem; }
+            .listing-sort-btn { padding-left: 0.75rem; padding-right: 0.75rem; }
+            .listing-toolbar a.btn-listing-tool { flex-basis: 100%; }
+            .listing th.name { min-width: 13rem; }
+        }
 
         .icon {
             width: 1.1em;
@@ -6510,6 +6533,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                 </button>
                 <?php endif; ?>
             </div>
+            <div class="listing-table-scroll">
             <table id="listing-table"<?php if ($highlightNames !== []): ?> data-highlight-names="<?= h(json_encode(array_values($highlightNames), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"<?php endif; ?>>
                 <colgroup>
                     <col class="col-name">
@@ -6740,6 +6764,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <footer>
@@ -9298,12 +9323,15 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             var empty = ensureEmptyRow();
             empty.hidden = !q || visible > 0;
         }
+        // Narrow screens only fit name + size; other columns stay opt-in via the picker.
+        var narrowQuery = window.matchMedia('(max-width: 640px)');
         function applyColumns() {
-            var showType = getSetting(STORAGE_COL_TYPE, '1') !== '0';
+            var extraDefault = narrowQuery.matches ? '0' : '1';
+            var showType = getSetting(STORAGE_COL_TYPE, extraDefault) !== '0';
             var showSize = getSetting(STORAGE_COL_SIZE, '1') !== '0';
-            var showModified = getSetting(STORAGE_COL_MODIFIED, '1') !== '0';
-            var showOwner = getSetting(STORAGE_COL_OWNER, '1') !== '0';
-            var showPerms = getSetting(STORAGE_COL_PERMS, '1') !== '0';
+            var showModified = getSetting(STORAGE_COL_MODIFIED, extraDefault) !== '0';
+            var showOwner = getSetting(STORAGE_COL_OWNER, extraDefault) !== '0';
+            var showPerms = getSetting(STORAGE_COL_PERMS, extraDefault) !== '0';
             table.classList.toggle('listing-hide-type', !showType);
             table.classList.toggle('listing-hide-size', !showSize);
             table.classList.toggle('listing-hide-modified', !showModified);
@@ -9434,6 +9462,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         wireColumnPicker();
 
         applyColumns();
+        narrowQuery.addEventListener('change', applyColumns);
         var initialSort = parseSort();
         if (initialSort) applySort(initialSort);
         else updateSortUi(null);
