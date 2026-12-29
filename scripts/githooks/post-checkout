@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # After branch checkout: rebuild index.min.php when sources changed.
-# Installed via scripts/install-hooks.sh (core.hooksPath → scripts/githooks).
+# Installed via scripts/install-hooks.php (core.hooksPath → scripts/githooks).
 #
 # Args from git: <previous-HEAD> <new-HEAD> <branch-flag>
 # branch-flag is 1 for branch checkout, 0 for file checkout.
@@ -18,4 +18,8 @@ if [[ "$branch_flag" != "1" ]]; then
     exit 0
 fi
 
-exec "$ROOT/scripts/rebuild-min-if-needed.sh" "$prev" "$new"
+if ! command -v php >/dev/null 2>&1; then
+    echo "Warning: php not found; skipped index.min.php rebuild." >&2
+    exit 0
+fi
+exec php "$ROOT/scripts/rebuild-min-if-needed.php" "$prev" "$new"

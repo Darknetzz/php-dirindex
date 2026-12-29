@@ -131,7 +131,7 @@ One remote: **GitLab** (`origin`) is the source of truth. GitHub (`Darknetzz/php
 **One-time hooks** (run after every fresh clone — git does not copy hooks):
 
 ```sh
-./scripts/install-hooks.sh
+php scripts/install-hooks.php
 ```
 
 That installs:
@@ -145,12 +145,12 @@ That installs:
 git pushdev origin dev
 ```
 
-`git pushdev` takes the same arguments as `git push`; after a successful push on `dev` it also runs `./scripts/dev-release.sh` (updates the GitHub `dev` prerelease). Plain `git push` only pushes. Skip a min rebuild once: `SKIP_MIN_BUILD=1 git pull …`.
+`git pushdev` takes the same arguments as `git push`; after a successful push on `dev` it also runs `php scripts/dev-release.php` (updates the GitHub `dev` prerelease). Plain `git push` only pushes. Skip a min rebuild once: `SKIP_MIN_BUILD=1 git pull …`.
 
 **Local checks** (replaces GitHub Actions CI — no Actions minutes used):
 
 ```sh
-./scripts/ci.sh
+php scripts/ci.php
 ```
 
 Requires PHP only. Run before pushing when you want the same build + syntax checks the old workflow ran.
@@ -158,7 +158,7 @@ Requires PHP only. Run before pushing when you want the same build + syntax chec
 **Rolling dev release** (About → Dev channel): automatic after each stable release and after each `git pushdev` on `dev`, or run manually:
 
 ```sh
-./scripts/dev-release.sh
+php scripts/dev-release.php
 ```
 
 Embeds the current commit ref in release artifacts, builds `index.min.php`, moves the `dev-rolling` tag to the pushed commit (on GitHub first, then on `origin`, so the push mirror has nothing to sync), and publishes/updates the `dev-rolling` prerelease on GitHub via `gh`. The commit must already be on `origin`.
@@ -166,10 +166,10 @@ Embeds the current commit ref in release artifacts, builds `index.min.php`, move
 **Stable release** (tags + GitHub Release assets; requires `gh`):
 
 ```sh
-./scripts/release.sh                    # prompt; defaults to last tag + 1 patch (v1.0.0 → v1.0.1)
-./scripts/release.sh v1.0.0
-./scripts/release.sh v1.2.0 "Optional tag message"
-./scripts/release.sh --dry-run          # preview only
+php scripts/release.php                    # prompt; defaults to last tag + 1 patch (v1.0.0 → v1.0.1)
+php scripts/release.php v1.0.0
+php scripts/release.php v1.2.0 "Optional tag message"
+php scripts/release.php --dry-run          # preview only
 ```
 
 The script finalizes `CHANGELOG.md` (moves `[Unreleased]` notes under the new version), commits that update, runs `scripts/build-min.php`, creates an annotated tag (message defaults to that version's CHANGELOG section), pushes `dev` if needed, pushes the tag to GitLab (`origin`), waits for the push mirror to copy it to GitHub, then publishes `index.php`, `index.min.php`, and a zip to the GitHub Release page via `gh`. Run it from the `dev` branch.

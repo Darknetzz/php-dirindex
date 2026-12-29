@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Settings help text** — paths, file names, and other code values are shown as colored code labels
+- **Scripts are PHP** — the shell scripts in `scripts/` are now PHP with the same options (`php scripts/release.php`), so they also run from PowerShell on Windows. Re-run `php scripts/install-hooks.php` once per clone to update `git pushdev`
 
 ### Fixed
 

@@ -10,6 +10,12 @@
 
 declare(strict_types=1);
 
+// The repo may be cloned into a web root: never run this over HTTP.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $repoRoot = dirname(__DIR__);
 $sourcePath = $repoRoot . '/index.php';
 $outputPath = $repoRoot . '/index.min.php';

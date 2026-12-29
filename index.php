@@ -8,9 +8,9 @@ dirindexMaybeRedirectToMinifiedEntry();
 
 header('X-Content-Type-Options: nosniff');
 
-/** Semver; updated by scripts/release.sh when tagging a release. */
+/** Semver; updated by scripts/release.php when tagging a release. */
 $dirindexVersion = '1.5.0';
-/** Short git ref; embedded in rolling dev release artifacts by scripts/dev-release.sh. Keep empty in git. */
+/** Short git ref; embedded in rolling dev release artifacts by scripts/dev-release.php. Keep empty in git. */
 $dirindexBuildRef = '';
 if ($dirindexBuildRef === '') {
     $dirindexBuildRef = dirindexGitCheckoutRef(__DIR__);
