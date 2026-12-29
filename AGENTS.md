@@ -31,7 +31,7 @@ An optional **release build** produces `index.min.php` — a smaller, functional
 | `assets/` | Local copies of branding images (favicons, logo, banner, hero); runtime UI prefers local `assets/` when present, else `https://cdn.roste.org/custom/php-dirindex/images/` |
 | `.gitignore` | Ignores runtime files and generated `index.min.php` |
 
-Runtime files (not in git): `.dirindex.sqlite` (settings and share links when PDO SQLite is available), or `.dirindex.json` (settings fallback without SQLite). Legacy `config.php` is imported once if present, then ignored.
+Runtime files (not in git): `.dirindex.sqlite` (settings and share links when PDO SQLite is available), or `.dirindex.json` (settings fallback without SQLite); `.dirindex-setup-code-<random>.php` until setup is done. Legacy `config.php` is imported once if present, then ignored.
 
 Generated (not in git): `index.min.php` — deploy artifact from `scripts/build-min.php`. Rebuild after changing `index.php` before shipping or tagging a release.
 
@@ -42,7 +42,7 @@ When both deploy files exist, `index.php` redirects GET requests to `index.min.p
 - **Listing root** — Defaults to `__DIR__` (the script folder). Optional `listing_from_document_root` uses `resolveListingBaseDir()` with `DOCUMENT_ROOT` heuristics (web root, or its parent for symlink/subfolder cases) so sibling directories can be listed.
 - **Navigation** — Subfolders use `?path=subfolder`. Breadcrumbs and a `..` row go up. Path traversal (`..`, null bytes) is rejected; resolved paths must stay under the base unless `allow_open_symlinks_outside` is enabled.
 - **Preview** — Text-like files open in a modal via `?content=1` (JSON API). Markdown (`.md`, `.markdown`) is rendered to HTML in the modal (and on share landing pages). highlight.js provides syntax highlighting.
-- **Uploads** — Optional, session-authenticated. First visit can run a setup wizard that stores credentials in `.dirindex.sqlite` (or `.dirindex.json` without SQLite). CSRF tokens protect all POST actions.
+- **Uploads** — Optional, session-authenticated. First visit can run a setup wizard that stores credentials in `.dirindex.sqlite` (or `.dirindex.json` without SQLite). Setup requires the one-time code from `.dirindex-setup-code-<random>.php` (created by `dirindexSetupCodes()`, deleted after setup and on reset; the random name keeps its URL unguessable). CSRF tokens protect all POST actions.
 - **Create entries** — Signed-in admins can create empty folders (`mkdir`) and files in the current listing directory via `create_entry` POST when `create_enabled` is true (default). Uses `cleanUploadFilename()` and blocks hidden storage names (`.dirindex.sqlite`, etc.). Independent of `upload_enabled`; toggle in Settings → Server settings.
 - **Access control** — Optional IP whitelist/blacklist with CIDR support; optional path whitelist/blacklist with folder-prefix and basename rules; optional `ip_header` for reverse proxies.
 - **Share links** — Token-based public links stored in `.dirindex.sqlite` (`shares` table). Valid `?share=TOKEN` requests bypass IP and path access checks. File shares render a download landing page; directory shares scope listing navigation to the shared folder. File shares also expose a separate forced download URL (`?share=TOKEN&download=1`) for copy/show in the create banner, Shared links list, listing row actions, and file modal (distinct from the landing share link). Create/revoke requires admin session + CSRF; viewing is read-only (POST blocked in share mode).
@@ -110,11 +110,12 @@ Treat these as non-negotiable when making changes:
 1. **Path safety** — Never bypass `pathUnderBase()` or `..` / null-byte checks when resolving user-supplied paths.
 2. **Symlinks** — Respect `show_symlinks` and `allow_open_symlinks_outside`; do not silently follow links outside the base when disabled.
 3. **Uploads** — Require authentication, CSRF, `is_uploaded_file()`, sanitized filenames (`cleanUploadFilename`), and writable-directory checks. Existing files need explicit overwrite confirmation.
-4. **Secrets** — Do not commit `.dirindex.sqlite`, `.dirindex.json`, `.dirindex-lockouts.json`, or legacy `config.php`. Passwords are stored as `password_hash()` output only.
+4. **Secrets** — Do not commit `.dirindex.sqlite`, `.dirindex.json`, `.dirindex-lockouts.json`, `.dirindex-setup-code-*.php`, or legacy `config.php`. Never show or log the setup code or its file name. Passwords are stored as `password_hash()` output only.
 5. **Output** — Escape user-controlled strings in HTML (`h()`). JSON responses use safe encoding flags.
 6. **Auth lockout** — Login and setup POST handlers use `dirindexRejectIfLoginLocked()` / `dirindexLoginRecordFailure()`; thresholds in Settings → Security (`login_lockout_enabled`, `login_max_attempts`, `login_lockout_seconds`); state in `.dirindex-lockouts.json` (blocked by `.htaccess`).
 7. **Response headers** — `dirindexSendSecurityHeaders()` runs after config load; toggle with `security_headers_enabled` in Settings → Security.
 8. **Update checks** — `update_check_requires_auth` restricts `?update_check=1` to signed-in admins when enabled.
+9. **Hidden files** — `denyHiddenEntryAccess()` returns 404 for every name in `dirindexIsHiddenListingEntry()` (case-insensitive), also in share mode; run it (or `pathIsHiddenEntry()`) before serving anything about a user-supplied path.
 
 ## Common change patterns
 

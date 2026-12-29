@@ -1,6 +1,7 @@
 .dirindex.sqlite*
 .dirindex.json
 .dirindex-lockouts.json
+.dirindex-setup-code-*
 config.php
 index.min.php
 dist/

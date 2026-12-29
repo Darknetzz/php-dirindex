@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Security
+
+- **Setup code** — first-run setup now requires a one-time code from `.dirindex-setup-code-<random>.php` on the server, so the first visitor to a new copy can no longer create the admin account. Wrong codes count toward the login lockout; existing installs are not affected
+- **Hidden files could be opened by path** — `.dirindex.json` and `.dirindex-lockouts.json` were left out of listings but could still be read with `?path=…&content=1`, as could `config.php` when `php` was removed from the preview blocklist (and any hidden file, including `.dirindex.sqlite`, could be downloaded through a share link to its folder); they are now never served, whatever the upper/lower case of the name
+
 ### Changed
 
 - **Stable releases refresh the dev build** — `scripts/release.sh` now also runs `scripts/dev-release.sh`, so the Dev channel is never behind the latest stable release

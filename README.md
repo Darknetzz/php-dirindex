@@ -16,12 +16,12 @@ A single-file directory index that lists files and folders in a dark-themed, rea
 - **Create** empty folders and files in the current directory when signed in as admin (toolbar buttons in the listing). Same naming rules as uploads.
 - **Requires** PHP and a web server. By default the index lists the folder where the script lives. Enable **Use document root as listing base** in Settings → Filesystem to list from the web server root instead (legacy behavior for symlinked or nested installs).
 
-**Settings storage:** Drop in a single PHP file (`index.php` or `index.min.php`). On first run, the setup wizard saves upload credentials and other settings locally in the same folder. You can optionally enable **private-network browsing** during setup (RFC1918, link-local, and IPv6 private ranges). If you complete setup from a public IP, your current address is added to the whitelist automatically so you are not locked out.
+**Settings storage:** Drop in a single PHP file (`index.php` or `index.min.php`). On first run, the setup wizard asks for a one-time **setup code**, then saves upload credentials and other settings locally in the same folder. The code is in a file named `.dirindex-setup-code-<random>.php` next to `index.php`, created when the setup page is first opened and deleted when setup is done. Read it with `cat .dirindex-setup-code-*.php`. Only someone with access to the server can create the admin account. Repeated wrong codes trigger the login lockout; delete `.dirindex-lockouts.json` to clear it before setup is done. You can optionally enable **private-network browsing** during setup (RFC1918, link-local, and IPv6 private ranges). If you complete setup from a public IP, your current address is added to the whitelist automatically so you are not locked out.
 
 - **PDO SQLite available (recommended):** `.dirindex.sqlite` next to the script (upload settings, share links, and UI-managed options).
 - **No SQLite:** `.dirindex.json` in the same folder (upload and UI-managed options; share links require SQLite).
 
-Shipped `.htaccess` (Apache) denies direct HTTP access to `.git`, `.dirindex.sqlite` (including `-wal` / `-shm` sidecars), `.dirindex.json`, `.dirindex-lockouts.json` (login rate-limit state), and legacy `config.php`. PHP still reads them normally; only browser downloads are blocked. Nginx and `php -S` need equivalent rules if you use those instead.
+Shipped `.htaccess` (Apache) denies direct HTTP access to `.git`, `.dirindex.sqlite` (including `-wal` / `-shm` sidecars), `.dirindex.json`, `.dirindex-lockouts.json` (login rate-limit state), `.dirindex-setup-code-*.php`, and legacy `config.php`. PHP still reads them normally; only browser downloads are blocked. Nginx and `php -S` need equivalent rules if you use those instead.
 
 Failed sign-in attempts are rate-limited per client IP when **Enable login rate limiting** is on (default: **5** failures → **15-minute** lockout). Thresholds are configurable in Settings → Security. Lockout state is stored in `.dirindex-lockouts.json` next to the script.
 
@@ -77,7 +77,7 @@ If you still have a legacy `config.php`, missing keys are imported into the acti
 
 These keys can also be edited in `.dirindex.sqlite` or `.dirindex.json` if needed.
 
-**Reset:** Signed-in admins can use **Settings → Reset** to delete the settings file and return to first-run setup (admin account, access rules, and share links are removed; indexed files are not deleted).
+**Reset:** Signed-in admins can use **Settings → Reset** to delete the settings file and return to first-run setup (admin account, access rules, and share links are removed; indexed files are not deleted). Finishing setup again needs a new setup code from the server.
 
 **Share links:** When signed in as admin (and PDO SQLite is available), use the share button on any file or folder to create a public link. Share links use a secret token in the URL (`?share=…`) and **bypass IP and path whitelist/blacklist** so recipients outside your network can view the shared item. Directory shares allow browsing inside that folder only; file shares open a landing page with a download button (text and image files may also show a preview when enabled). Optional expiry: never, 1 day, 7 days, or 30 days. Revoke links from the **Shared links** button (link icon) in the page header.
 

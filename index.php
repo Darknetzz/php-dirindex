@@ -578,6 +578,31 @@ function denyPathAccessIfNeeded($relativePath, array $pathWhitelist, array $path
     exit('Not found.');
 }
 
+/** True for hidden files (settings, lockouts, setup code, config.php) and anything below a folder with such a name. */
+function pathIsHiddenEntry($relativePath, $baseDir) {
+    $segments = explode('/', str_replace('\\', '/', (string) $relativePath));
+    // The real name catches symlinks and Windows short names.
+    $real = realpath($baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, (string) $relativePath));
+    if ($real !== false && is_file($real)) {
+        $segments[] = basename($real);
+    }
+    foreach ($segments as $segment) {
+        if (dirindexIsHiddenListingEntry($segment)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Hidden files are never served, also not by typing their path. */
+function denyHiddenEntryAccess($relativePath, $baseDir) {
+    if (pathIsHiddenEntry($relativePath, $baseDir)) {
+        header('HTTP/1.1 404 Not Found');
+        header('Content-Type: text/plain; charset=UTF-8');
+        exit('Not found.');
+    }
+}
+
 function isValidIpAccessEntry($entry) {
     $entry = trim((string) $entry);
     if ($entry === '') {
@@ -997,6 +1022,72 @@ function dirindexJsonPath($scriptDir) {
     return $scriptDir . DIRECTORY_SEPARATOR . '.dirindex.json';
 }
 
+/** All setup code files in the script folder, or null when it cannot be listed. */
+function dirindexSetupCodeFiles($scriptDir) {
+    $entries = @scandir($scriptDir);
+    if ($entries === false) {
+        return null;
+    }
+    $files = [];
+    foreach ($entries as $entry) {
+        if (preg_match('/^\.dirindex-setup-code-[a-f0-9]{16}\.php$/', $entry)) {
+            $files[] = $scriptDir . DIRECTORY_SEPARATOR . $entry;
+        }
+    }
+    return $files;
+}
+
+/**
+ * One-time codes that prove whoever finishes setup can read files on the server; creates one when there is none.
+ * The random file name keeps its URL unguessable, for servers that would send the file as plain text.
+ * Two first visits at the same moment can leave two files, then both codes work until setup is done.
+ * Returns an empty array when the file cannot be read or written.
+ */
+function dirindexSetupCodes($scriptDir) {
+    $files = dirindexSetupCodeFiles($scriptDir);
+    if ($files === null) {
+        return [];
+    }
+    $codes = [];
+    foreach ($files as $file) {
+        if (preg_match('/setup code: ([A-Z0-9]{4}(?:-[A-Z0-9]{4}){3})\b/', (string) @file_get_contents($file), $m)) {
+            $codes[] = $m[1];
+        }
+    }
+    // Files without a readable code: do not add another one on every visit.
+    if ($codes !== [] || count($files) >= 5) {
+        return $codes;
+    }
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $chars = '';
+    for ($i = 0; $i < 16; $i++) {
+        $chars .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    }
+    $code = implode('-', str_split($chars, 4));
+    $path = $scriptDir . DIRECTORY_SEPARATOR . '.dirindex-setup-code-' . bin2hex(random_bytes(8)) . '.php';
+    $content = "<?php http_response_code(404); exit;\n// php-dirindex setup code: " . $code . "\n";
+    if (@file_put_contents($path, $content, LOCK_EX) !== strlen($content)) {
+        @unlink($path);
+        return [];
+    }
+    return [$code];
+}
+
+function dirindexSetupCodeMatches(array $codes, $input) {
+    $given = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $input));
+    $matches = false;
+    foreach ($codes as $code) {
+        $matches = hash_equals(str_replace('-', '', $code), $given) || $matches;
+    }
+    return $matches;
+}
+
+function dirindexDeleteSetupCodes($scriptDir) {
+    foreach (dirindexSetupCodeFiles($scriptDir) ?? [] as $file) {
+        @unlink($file);
+    }
+}
+
 function dirindexStoragePath($scriptDir) {
     return dirindexSqliteAvailable() ? dirindexSqlitePath($scriptDir) : dirindexJsonPath($scriptDir);
 }
@@ -1136,10 +1227,12 @@ function dirindexPrepareSettingsForJson(array $settings) {
 }
 
 function dirindexIsHiddenListingEntry($entry) {
+    $entry = strtolower((string) $entry); // filesystems may ignore case
     return $entry === '.dirindex.sqlite'
         || str_starts_with($entry, '.dirindex.sqlite-')
         || $entry === '.dirindex.json'
         || $entry === '.dirindex-lockouts.json'
+        || str_starts_with($entry, '.dirindex-setup-code-')
         || $entry === 'config.php';
 }
 
@@ -1274,6 +1367,9 @@ function dirindexDeleteStorage($scriptDir, &$error = null) {
         dirindexSqlitePath($scriptDir),
         dirindexJsonPath($scriptDir),
     ];
+    foreach (dirindexSetupCodeFiles($scriptDir) ?? [] as $setupCodeFile) {
+        $paths[] = $setupCodeFile;
+    }
     foreach (glob($scriptDir . DIRECTORY_SEPARATOR . '.dirindex.sqlite-*') ?: [] as $sidecar) {
         $paths[] = $sidecar;
     }
@@ -3106,6 +3202,7 @@ if ($browseAuthBlocked) {
 if ($inShareMode && $shareContext && $shareContext['type'] === 'file') {
     $shareFilePath = trim($shareContext['path'], '/');
     $effectivePath = $relativePath !== '' ? $relativePath : $shareFilePath;
+    denyHiddenEntryAccess($effectivePath, $baseDir);
     $shareFileAbs = $baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $effectivePath);
     $shareFileReal = realpath($shareFileAbs);
     if ($shareFileReal === false || !is_file($shareFileReal) || (!$allowOutside && !pathUnderBase($shareFileReal, $realBase))) {
@@ -3131,6 +3228,7 @@ if ($inShareMode && $shareContext && $shareContext['type'] === 'file') {
 }
 
 if ($relativePath !== '') {
+    denyHiddenEntryAccess($relativePath, $baseDir);
     denyPathAccessIfNeeded($relativePath, $pathWhitelist, $pathBlacklist, $inShareMode);
     $requestedPath = $baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
     $requestedReal = realpath($requestedPath);
@@ -3252,6 +3350,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectToCurrentListing($indexHref, $relativePath, 'setup_done');
         }
         dirindexRejectIfLoginLocked($indexHref, $relativePath, __DIR__, $clientIp, $dirindexConfig);
+        $setupCodeInput = is_string($_POST['setup_code'] ?? null) ? $_POST['setup_code'] : '';
+        $setupCodes = dirindexSetupCodes(__DIR__);
+        if ($setupCodes === []) {
+            redirectToCurrentListing($indexHref, $relativePath, 'setup_code_unavailable');
+        }
+        if (!dirindexSetupCodeMatches($setupCodes, $setupCodeInput)) {
+            dirindexLoginRecordFailure(__DIR__, $clientIp, $dirindexConfig);
+            redirectToCurrentListing($indexHref, $relativePath, 'setup_code_invalid');
+        }
         $username = trim((string) ($_POST['username'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
         $confirm = (string) ($_POST['password_confirm'] ?? '');
@@ -3294,6 +3401,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             dirindexFlashSet($saveError ?: ('Could not write ' . basename(dirindexStoragePath(__DIR__)) . ' in ' . __DIR__ . '.'));
             redirectToCurrentListing($indexHref, $relativePath, 'setup_write_failed');
         }
+        dirindexDeleteSetupCodes(__DIR__);
         session_regenerate_id(true);
         $_SESSION['dirindex_authenticated'] = true;
         dirindexLoginClearFailures(__DIR__, $clientIp);
@@ -3794,6 +3902,8 @@ $messageMap = [
     'lockouts_clear_failed' => ['error', 'Could not clear login lockouts. Check file permissions.'],
     'login_lockout_invalid' => ['error', 'Login lockout settings are invalid. Use 1–100 attempts and 60–86400 seconds.'],
     'logout_ok' => ['info', 'Signed out.'],
+    'setup_code_invalid' => ['error', 'The setup code is wrong. Copy it from the .dirindex-setup-code-….php file on the server.'],
+    'setup_code_unavailable' => ['error', 'PHP could not create or read the setup code file. Check file permissions.'],
     'setup_done' => ['info', 'Upload setup is already complete.'],
     'setup_missing' => ['error', 'Enter a username and password to finish setup.'],
     'setup_mismatch' => ['error', 'The setup passwords did not match.'],
@@ -3858,6 +3968,10 @@ if (isset($_GET['msg'], $messageMap[$_GET['msg']])) {
 }
 $highlightNames = $sessionNeeded ? dirindexFlashHighlightTake() : [];
 $storageWritable = dirindexStorageWritable(__DIR__, $storageWritableDetail);
+if ($setupNeeded && $storageWritable && dirindexSetupCodes(__DIR__) === []) {
+    $storageWritable = false;
+    $storageWritableDetail = 'PHP cannot read or write the setup code file (.dirindex-setup-code-….php).';
+}
 $openLoginModal = $hasUploadCredentials && !$authenticated && !$inShareMode && (
     $browseAuthBlocked
     || (isset($_GET['msg']) && in_array((string) $_GET['msg'], ['auth_required', 'login_failed', 'login_locked'], true))
@@ -3905,7 +4019,7 @@ if ($canBrowse && isset($_GET['open']) && $_GET['open'] !== '') {
     $openParam = trim((string) $_GET['open'], '/');
     if ($openParam !== '' && isSafeEntryName($openParam)) {
         $openFilePath = $relativePath !== '' ? $relativePath . '/' . $openParam : $openParam;
-        if (isPathAccessDenied($openFilePath, $pathWhitelist, $pathBlacklist, $inShareMode)) {
+        if (pathIsHiddenEntry($openFilePath, $baseDir) || isPathAccessDenied($openFilePath, $pathWhitelist, $pathBlacklist, $inShareMode)) {
             $blockedMessage = 'This path is not available.';
         } else {
         $openAbsPath = $baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $openFilePath);
@@ -6285,6 +6399,11 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                 <input type="hidden" name="action" value="setup">
                 <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
                 <div class="auth-field">
+                    <label for="setup-code">Setup code</label>
+                    <input type="text" id="setup-code" name="setup_code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+                    <span class="field-help">Proves you have access to the server. Copy it from the <code>.dirindex-setup-code-….php</code> file in the folder containing <code>index.php</code>, for example with <code>cat .dirindex-setup-code-*.php</code>.</span>
+                </div>
+                <div class="auth-field">
                     <label for="setup-username">Admin username</label>
                     <input type="text" id="setup-username" name="username" autocomplete="username" placeholder="admin" required>
                     <span class="field-help">This account is only for upload access in this directory index.</span>
@@ -7239,7 +7358,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                         </span>
                     </summary>
                     <div class="settings-panel-body">
-                        <p class="settings-help">Delete <?= h(basename(dirindexStoragePath(__DIR__))) ?> and return to first-run setup. This removes the admin account, server settings, and share links. Files in the directory are not deleted.</p>
+                        <p class="settings-help">Delete <?= h(basename(dirindexStoragePath(__DIR__))) ?> and return to first-run setup. This removes the admin account, server settings, and share links. Finishing setup again needs a new setup code from the server (<code>.dirindex-setup-code-….php</code>). Files in the directory are not deleted.</p>
                         <form class="settings-form" method="post" action="<?= h(currentListingUrl($indexHref, $relativePath)) ?>" id="reset-settings-form">
                             <input type="hidden" name="action" value="reset">
                             <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
