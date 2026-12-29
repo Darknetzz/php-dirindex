@@ -12,6 +12,9 @@ header('X-Content-Type-Options: nosniff');
 $dirindexVersion = '1.5.0';
 /** Short git ref; embedded in rolling dev release artifacts by scripts/dev-release.sh. Keep empty in git. */
 $dirindexBuildRef = '';
+if ($dirindexBuildRef === '') {
+    $dirindexBuildRef = dirindexGitCheckoutRef(__DIR__);
+}
 $dirindexRepoUrl = 'https://github.com/Darknetzz/php-dirindex';
 $dirindexCdnAssetBase = 'https://cdn.roste.org/custom/php-dirindex/images';
 $dirindexBuildLabel = (basename(__FILE__) === 'index.min.php') ? 'Minified' : 'Standard';
@@ -2043,6 +2046,32 @@ function dirindexParseDevVersion($releaseBody) {
     return null;
 }
 
+/** Stable version with the same code as this dev build, when there is one. */
+function dirindexParseDevStableVersion($releaseBody) {
+    if (preg_match('/\*\*Same as:\*\*\s*v([0-9]+\.[0-9]+\.[0-9]+)/i', (string) $releaseBody, $m)) {
+        return $m[1];
+    }
+    return null;
+}
+
+/** Short commit ref when the script runs from a git checkout of php-dirindex, else ''. */
+function dirindexGitCheckoutRef($scriptDir) {
+    // Another project's repository can also contain a copy of index.php.
+    if (!is_file($scriptDir . '/scripts/build-min.php')) {
+        return '';
+    }
+    $gitDir = $scriptDir . '/.git';
+    $head = trim((string) @file_get_contents($gitDir . '/HEAD'));
+    if (preg_match('~^ref: (refs/heads/[\w./-]+)$~', $head, $m) && !str_contains($m[1], '..')) {
+        $ref = $m[1];
+        $head = trim((string) @file_get_contents($gitDir . '/' . $ref));
+        if ($head === '' && preg_match('~^([a-f0-9]{40,64}) ' . preg_quote($ref, '~') . '$~m', (string) @file_get_contents($gitDir . '/packed-refs'), $m)) {
+            $head = $m[1];
+        }
+    }
+    return preg_match('/^[a-f0-9]{40,64}$/', $head) ? substr($head, 0, 7) : '';
+}
+
 function dirindexBuildRefFromPhpSource($content) {
     if (preg_match('/\$dirindexBuildRef\s*=\s*[\'"]([a-f0-9]+)[\'"];/i', (string) $content, $m)) {
         return strtolower($m[1]);
@@ -2205,7 +2234,9 @@ function dirindexUpdateCheckPayload($currentVersion, $currentBuildRef, $repoUrl,
         }
         // A dev build from before the installed version was released would be a downgrade.
         $devBuildOlder = compareSemverTags($latestVersion, $currentVersion) < 0;
-        $updateAvailable = !$devBuildOlder && $currentBuildRef !== $latestBuildRef;
+        // A stable install has no build ref, but can be the same code as the dev build.
+        $sameAsStable = $currentBuildRef === '' && dirindexParseDevStableVersion($release['body']) === $currentVersion;
+        $updateAvailable = !$devBuildOlder && !$sameAsStable && $currentBuildRef !== $latestBuildRef;
         $upToDate = !$updateAvailable;
     } else {
         $cmp = compareSemverTags($latestVersion, $currentVersion);
@@ -8314,7 +8345,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                 if (data.dev_build_older) {
                     setAboutUpdateStatus('No newer dev build: the latest (' + data.latest_build_ref + ', v' + data.latest_version + ') is older than your v' + data.current_version + '.', 'success');
                 } else if (data.channel === 'dev') {
-                    var currentRef = data.current_build_ref || 'latest';
+                    var currentRef = data.current_build_ref || data.latest_build_ref || 'latest';
                     setAboutUpdateStatus('You are on the latest dev build (' + currentRef + ', v' + data.current_version + ').', 'success');
                 } else {
                     setAboutUpdateStatus('You are on the latest release (v' + data.current_version + ').', 'success');

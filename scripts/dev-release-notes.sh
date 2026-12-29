@@ -19,13 +19,19 @@ SHORT_SHA="${SHA:0:7}"
 REF="${BUILD_REF:-$SHORT_SHA}"
 DATE="$(date -u +%Y-%m-%d)"
 
+# Read by the update check, so stable installs are not offered the code they already have.
+SAME_AS=""
+if [[ "$(git -C "$ROOT" rev-parse -q --verify "refs/tags/v${VERSION}^{commit}" 2>/dev/null)" == "$SHA" ]]; then
+    SAME_AS=$'\n'"**Same as:** v${VERSION}"
+fi
+
 cat <<EOF
 Rolling development build from the \`dev\` branch.
 
 **Build:** ${REF}
 **Version:** ${VERSION}
 **Commit:** ${SHA}
-**Date:** ${DATE}
+**Date:** ${DATE}${SAME_AS}
 
 Install via **About → Channel: Dev → Check for updates**, or download \`index.php\` / \`index.min.php\` below.
 

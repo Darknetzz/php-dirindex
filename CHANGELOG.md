@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dev channel offered the installed code as an update** — a git checkout now compares its own commit, and a stable install is up to date when the dev build is the same code
+
 
 ## [1.5.0] - 2026-12-29
 
