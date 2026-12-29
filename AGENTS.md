@@ -22,7 +22,7 @@ An optional **release build** produces `index.min.php` — a smaller, functional
 | `scripts/install-hooks.php` | Installs local hooks: `git pushdev` alias (push + dev release) + `core.hooksPath` → `scripts/githooks` (rebuild `index.min.php` on pull/checkout) |
 | `scripts/rebuild-min-if-needed.php` | Shared helper used by githooks to rebuild `index.min.php` when sources change |
 | `scripts/githooks/` | Versioned `post-merge` / `post-checkout` hooks (enabled via `install-hooks.php`) |
-| `scripts/common.php` | Shared helpers for the scripts (running commands, changelog sections, `gh` CLI); refuses to run outside the PHP CLI, so every script must load it first |
+| `scripts/common.php` | Shared helpers for the scripts (running commands, changelog sections, `gh` CLI); refuses to run outside the PHP CLI, so every script must load it first (`build-min.php` is standalone and has its own check) |
 | `scripts/changelog-section.php` | Prints one version's section from `CHANGELOG.md` (used by release script) |
 | `scripts/dev-release-notes.php` | Release notes for the rolling `dev-rolling` GitHub prerelease |
 | `$dirindexBuildRef` in `index.php` | Short git ref; empty in source, embedded in dev release artifacts by `scripts/dev-release.php` |

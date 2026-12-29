@@ -78,6 +78,17 @@ if ($dryRun) {
     exit(0);
 }
 
+// A run stopped during the build leaves its backup behind, and the build ref in index.php.
+if (is_file(INDEX_BACKUP)) {
+    $withoutRef = static fn(string $path): ?string =>
+        preg_replace('/^\$dirindexBuildRef = \'[^\']*\';/m', '', readFileOrFail($path));
+    if ($withoutRef(INDEX) !== $withoutRef(INDEX_BACKUP)) {
+        fail('index.php.bak.dev-release is left from a stopped run, but index.php has changed since. Make sure $dirindexBuildRef is empty in index.php, delete the backup, then rerun.');
+    }
+    out('==> Restoring index.php from a run that was stopped');
+    restoreIndexPhp();
+}
+
 out("==> Embedding build ref {$shortSha} in index.php (temporary, not committed)");
 $source = readFileOrFail(INDEX);
 $embedded = preg_replace('/^\$dirindexBuildRef = \'[^\']*\';/m', "\$dirindexBuildRef = '{$shortSha}';", $source, -1, $count);
