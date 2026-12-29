@@ -1,7 +1,8 @@
 #!/usr/bin/env php
 <?php
 /**
- * Create a version tag, push it to origin (GitLab mirrors it to GitHub), and publish release assets via gh CLI.
+ * Create a version tag, push it to origin (GitLab mirrors it to GitHub), move main to it,
+ * and publish release assets via gh CLI.
  *
  * Usage:
  *   php scripts/release.php                  # prompt; default bumps last version segment
@@ -170,6 +171,13 @@ foreach (['origin' => 'origin', 'GitHub' => 'git@github.com:' . GITHUB_REPO . '.
     }
 }
 
+// main only ever moves forward to the released commit, so everything on it must be in this branch.
+must(['git', 'fetch', '-q', 'origin']);
+$stableRef = 'origin/' . STABLE_BRANCH;
+if (ok(['git', 'rev-parse', '-q', '--verify', $stableRef]) && !ok(['git', 'merge-base', '--is-ancestor', $stableRef, 'HEAD'])) {
+    fail(STABLE_BRANCH . ' has commits that are not in ' . DEFAULT_BRANCH . ". Run: git merge {$stableRef}");
+}
+
 if (!$dryRun && !class_exists('ZipArchive') && !ok(['zip', '-v'])) {
     fail("The PHP zip extension or the zip command is needed to package the release.");
 }
@@ -220,6 +228,15 @@ $step(['git', 'tag', '-a', $tag, '-m', $message]);
 
 out('==> Pushing tag to origin (the GitLab push mirror copies it to GitHub)');
 $step(['git', 'push', 'origin', $tag]);
+
+out('==> Moving ' . STABLE_BRANCH . " to {$tag}");
+$moveStable = ['git', 'push', 'origin', "{$tag}^{commit}:refs/heads/" . STABLE_BRANCH];
+if ($dryRun) {
+    $step($moveStable);
+} elseif (run($moveStable) !== 0) {
+    // The tag is already public, so finish the release.
+    err('Warning: could not move ' . STABLE_BRANCH . " ({$tag} is not affected). Retry: git push origin \"{$tag}^{commit}:refs/heads/" . STABLE_BRANCH . '"');
+}
 
 out('==> Packaging release assets');
 $zipName = "php-dirindex-{$tag}.zip";

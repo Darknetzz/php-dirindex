@@ -15,6 +15,7 @@ const ROOT = __DIR__ . '/..';
 const CHANGELOG = ROOT . '/CHANGELOG.md';
 const INDEX = ROOT . '/index.php';
 const DEFAULT_BRANCH = 'dev';
+const STABLE_BRANCH = 'main';
 
 // GitHub is a read-only push mirror of the GitLab origin; there is no github remote.
 define('GITHUB_REPO', getenv('GITHUB_REPO') ?: 'Darknetzz/php-dirindex');
