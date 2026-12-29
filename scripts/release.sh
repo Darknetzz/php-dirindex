@@ -296,6 +296,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "dry-run: package dist/ and ${ZIP_NAME}"
     echo "dry-run: scripts/changelog-section.sh ${TAG} > release-notes.md"
     echo "dry-run: gh release create ${TAG} with assets"
+    echo "dry-run: scripts/dev-release.sh (refresh the rolling dev release)"
 else
     require_gh
     wait_for_github_tag "$TAG"
@@ -320,6 +321,12 @@ else
         gh release create "$TAG" "${REPO_ARGS[@]}" \
             --title "$TAG" --notes-file "$NOTES_FILE" \
             "$DIST/index.php" "$DIST/index.min.php" "$ROOT/$ZIP_NAME"
+    fi
+
+    # Otherwise the Dev channel keeps serving a build from before this release.
+    echo "==> Refreshing the rolling dev release"
+    if ! "$ROOT/scripts/dev-release.sh"; then
+        echo "Warning: dev release publish failed ($TAG itself is published). Rerun ./scripts/dev-release.sh." >&2
     fi
 fi
 

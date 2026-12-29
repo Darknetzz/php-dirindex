@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Stable releases refresh the dev build** — `scripts/release.sh` now also runs `scripts/dev-release.sh`, so the Dev channel is never behind the latest stable release
+
 ### Fixed
+
+- **Dev channel offered downgrades** — a dev build with a lower version than the installed one is no longer offered as an update
 
 
 ## [1.4.0] - 2026-12-24

@@ -2094,6 +2094,7 @@ function dirindexUpdateCheckPayload($currentVersion, $currentBuildRef, $repoUrl,
     }
     $latestVersion = $release['version'];
     $latestBuildRef = $release['build_ref'] ?? null;
+    $devBuildOlder = false;
     if ($channel === 'dev') {
         if ($latestBuildRef === null) {
             return [
@@ -2106,7 +2107,9 @@ function dirindexUpdateCheckPayload($currentVersion, $currentBuildRef, $repoUrl,
                 'can_update' => false,
             ];
         }
-        $updateAvailable = $currentBuildRef !== $latestBuildRef;
+        // A dev build from before the installed version was released would be a downgrade.
+        $devBuildOlder = compareSemverTags($latestVersion, $currentVersion) < 0;
+        $updateAvailable = !$devBuildOlder && $currentBuildRef !== $latestBuildRef;
         $upToDate = !$updateAvailable;
     } else {
         $cmp = compareSemverTags($latestVersion, $currentVersion);
@@ -2131,6 +2134,7 @@ function dirindexUpdateCheckPayload($currentVersion, $currentBuildRef, $repoUrl,
         'latest_tag' => $release['tag'],
         'update_available' => $updateAvailable,
         'up_to_date' => $upToDate,
+        'dev_build_older' => $devBuildOlder,
         'release_url' => $release['html_url'],
         'release_notes' => $release['body'],
         'artifact' => $artifact,
@@ -3660,6 +3664,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             shareAjaxResponse(false, $check['error'] ?? 'Could not check for updates.');
         }
         if (empty($check['update_available'])) {
+            if (!empty($check['dev_build_older'])) {
+                shareAjaxResponse(false, 'The latest dev build (' . $check['latest_build_ref'] . ', v' . $check['latest_version'] . ') is older than your v' . $dirindexVersion . '.');
+            }
             if ($updateChannel === 'dev') {
                 $buildRef = $dirindexBuildRef !== '' ? $dirindexBuildRef : 'current';
                 shareAjaxResponse(false, 'Already on the latest dev build (' . $buildRef . ').');
@@ -8185,7 +8192,9 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                 return;
             }
             if (data.up_to_date) {
-                if (data.channel === 'dev') {
+                if (data.dev_build_older) {
+                    setAboutUpdateStatus('No newer dev build: the latest (' + data.latest_build_ref + ', v' + data.latest_version + ') is older than your v' + data.current_version + '.', 'success');
+                } else if (data.channel === 'dev') {
                     var currentRef = data.current_build_ref || 'latest';
                     setAboutUpdateStatus('You are on the latest dev build (' + currentRef + ', v' + data.current_version + ').', 'success');
                 } else {
