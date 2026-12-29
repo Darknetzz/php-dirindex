@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings help text** — paths, file names, and other code values are shown as colored code labels
+
 ### Fixed
 
 - **Dev channel offered the installed code as an update** — a git checkout now compares its own commit, and a stable install is up to date when the dev build is the same code

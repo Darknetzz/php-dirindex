@@ -6194,9 +6194,17 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             margin: 0;
             font-size: 0.85rem;
         }
-        .settings-detected-ip code {
+        #settings-modal .settings-help code {
+            padding: 0.1em 0.4em;
+            border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+            border-radius: 4px;
+            background: color-mix(in srgb, var(--accent) 12%, transparent);
+            color: var(--accent);
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.82rem;
+            font-size: 0.92em;
+            overflow-wrap: anywhere;
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
         }
         @media (max-width: 640px) {
             .admin-bar {
@@ -7389,7 +7397,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                         </span>
                     </summary>
                     <div class="settings-panel-body">
-                        <p class="settings-help">Delete <?= h(basename(dirindexStoragePath(__DIR__))) ?> and return to first-run setup. This removes the admin account, server settings, and share links. Finishing setup again needs a new setup code from the server (<code>.dirindex-setup-code-….php</code>). Files in the directory are not deleted.</p>
+                        <p class="settings-help">Delete <code><?= h(basename(dirindexStoragePath(__DIR__))) ?></code> and return to first-run setup. This removes the admin account, server settings, and share links. Finishing setup again needs a new setup code from the server (<code>.dirindex-setup-code-….php</code>). Files in the directory are not deleted.</p>
                         <form class="settings-form" method="post" action="<?= h(currentListingUrl($indexHref, $relativePath)) ?>" id="reset-settings-form">
                             <input type="hidden" name="action" value="reset">
                             <input type="hidden" name="csrf_token" value="<?= h(csrfToken()) ?>">
