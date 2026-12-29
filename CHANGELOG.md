@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Changed
+
+### Fixed
+
+
+## [1.5.0] - 2026-12-29
+
 ### Security
 
 - **Setup code** — first-run setup now requires a one-time code from `.dirindex-setup-code-<random>.php` on the server, so the first visitor to a new copy can no longer create the admin account. Wrong codes count toward the login lockout; existing installs are not affected
