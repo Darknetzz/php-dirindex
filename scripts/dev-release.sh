@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish or refresh the rolling dev GitHub prerelease locally.
-# Normally run automatically by scripts/git-push.sh after each push on dev
-# (install with scripts/install-hooks.sh).
+# Normally run by `git pushdev` (scripts/git-push.sh) and scripts/release.sh
+# (install the alias with scripts/install-hooks.sh).
 #
 # Usage (from repo root):
 #   ./scripts/dev-release.sh

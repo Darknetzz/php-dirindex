@@ -18,8 +18,8 @@ An optional **release build** produces `index.min.php` — a smaller, functional
 | `scripts/ci.sh` | Local CI: build min, syntax check, staleness check (replaces GitHub Actions) |
 | `scripts/release.sh` | Finalizes `CHANGELOG.md`, tags, pushes to `origin`, waits for the mirror to copy the tag to GitHub, publishes stable release via `gh` |
 | `scripts/dev-release.sh` | Publishes/updates the rolling `dev-rolling` GitHub prerelease locally via `gh` |
-| `scripts/git-push.sh` | `git push` wrapper: on success while on `dev`, runs `dev-release.sh` |
-| `scripts/install-hooks.sh` | Installs local hooks: `git push` alias (dev releases) + `core.hooksPath` → `scripts/githooks` (rebuild `index.min.php` on pull/checkout) |
+| `scripts/git-push.sh` | `git push` wrapper behind the `git pushdev` alias: on success while on `dev`, runs `dev-release.sh` |
+| `scripts/install-hooks.sh` | Installs local hooks: `git pushdev` alias (push + dev release) + `core.hooksPath` → `scripts/githooks` (rebuild `index.min.php` on pull/checkout) |
 | `scripts/rebuild-min-if-needed.sh` | Shared helper used by githooks to rebuild `index.min.php` when sources change |
 | `scripts/githooks/` | Versioned `post-merge` / `post-checkout` hooks (enabled via `install-hooks.sh`) |
 | `scripts/gh-release-common.sh` | Shared `gh` CLI helpers for release scripts |
@@ -61,7 +61,7 @@ php scripts/build-min.php
 # Local CI (build, syntax, staleness)
 ./scripts/ci.sh
 
-# Install local hooks (one-time per clone: push → dev release; pull/checkout → rebuild min)
+# Install local hooks (one-time per clone: git pushdev → push + dev release; pull/checkout → rebuild min)
 ./scripts/install-hooks.sh
 
 # Publish rolling dev release manually (optional if hooks installed)
@@ -89,7 +89,7 @@ Typical size reduction: ~25% raw, ~10–15% gzipped. Behavior is identical to `i
 
 **Remotes:** `origin` → GitLab (`gitlab.kriss.li/kriss/php-dirindex`) is the only remote; push only there. GitHub `Darknetzz/php-dirindex` is a read-only copy kept in sync by a GitLab push mirror (mirror id 7, SSH deploy key, all branches and tags, keep divergent refs on). Never push to GitHub or add it as a remote. The scripts take the GitHub slug from `GITHUB_REPO` in `scripts/gh-release-common.sh`, and `release.sh` waits (up to 10 min) for the mirror to copy the new tag before running `gh release`. Default branch is **`dev`**. Releases are published **locally** with the `gh` CLI (`scripts/release.sh`, `scripts/dev-release.sh`) — there are no GitHub Actions workflows.
 
-**Dev channel:** Run `./scripts/install-hooks.sh` once per clone (hooks are not transferred by `git clone`) so each successful `git push` on `dev` runs `./scripts/dev-release.sh` (embeds a short commit ref in `$dirindexBuildRef`, builds `index.min.php`, updates the rolling prerelease at tag `dev-rolling`). The same installer points `core.hooksPath` at `scripts/githooks`, so `git pull` / branch checkout rebuilds `index.min.php` when needed. The About modal **Dev** channel fetches that release (`/releases/tags/dev-rolling`) and compares build refs for update availability; a build with a lower version than the installed one is never offered. `release.sh` also runs `dev-release.sh` so the dev build is not left behind a stable release.
+**Dev channel:** Run `./scripts/install-hooks.sh` once per clone (hooks are not transferred by `git clone`) so `git pushdev` on `dev` pushes and then runs `./scripts/dev-release.sh`; plain `git push` only pushes (git ignores aliases named after built-in commands, so the alias can't be called `push`). The dev release step embeds a short commit ref in `$dirindexBuildRef`, builds `index.min.php`, and updates the rolling prerelease at tag `dev-rolling`. The same installer points `core.hooksPath` at `scripts/githooks`, so `git pull` / branch checkout rebuilds `index.min.php` when needed. The About modal **Dev** channel fetches that release (`/releases/tags/dev-rolling`) and compares build refs for update availability; a build with a lower version than the installed one is never offered. `release.sh` also runs `dev-release.sh` so the dev build is not left behind a stable release.
 
 When changing inline PHP in HTML templates, run `php scripts/build-min.php` locally and spot-check `index.min.php` in a browser before tagging.
 

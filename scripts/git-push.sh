@@ -2,8 +2,9 @@
 # Wrapper around git push: after a successful push on dev, publish the rolling
 # dev GitHub prerelease locally (no GitHub Actions).
 #
-# Installed as the local git push alias by scripts/install-hooks.sh.
-# Bypass: SKIP_DEV_RELEASE=1 git push …  or  git -c alias.push= push …
+# Installed as the local `git pushdev` alias by scripts/install-hooks.sh
+# (git ignores aliases named after built-in commands such as push).
+# Bypass: plain git push …  or  SKIP_DEV_RELEASE=1 git pushdev …
 
 set -euo pipefail
 
@@ -12,8 +13,7 @@ cd "$ROOT"
 
 DEFAULT_BRANCH="dev"
 
-# Call real git push, not this alias again.
-git -c alias.push= push "$@"
+git push "$@"
 status=$?
 
 if [[ $status -ne 0 ]]; then

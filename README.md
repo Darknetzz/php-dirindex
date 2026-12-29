@@ -136,16 +136,16 @@ One remote: **GitLab** (`origin`) is the source of truth. GitHub (`Darknetzz/php
 
 That installs:
 
-- a `git push` alias so a successful push on `dev` publishes the rolling GitHub prerelease (requires `gh`)
+- a `git pushdev` alias that pushes and, on `dev`, publishes the rolling GitHub prerelease (requires `gh`)
 - `core.hooksPath` → `scripts/githooks` so `git pull` / branch checkout rebuilds `index.min.php` when `index.php` or `scripts/build-min.php` changed (or when the min file is missing)
 
 **Day-to-day** (default branch is `dev`):
 
 ```sh
-git push origin dev
+git pushdev origin dev
 ```
 
-With hooks installed, a successful `git push` on `dev` also runs `./scripts/dev-release.sh` (updates the GitHub `dev` prerelease). Skip once: `SKIP_DEV_RELEASE=1 git push …`. Use plain git push: `git -c alias.push= push …`. Skip a min rebuild once: `SKIP_MIN_BUILD=1 git pull …`.
+`git pushdev` takes the same arguments as `git push`; after a successful push on `dev` it also runs `./scripts/dev-release.sh` (updates the GitHub `dev` prerelease). Plain `git push` only pushes. Skip a min rebuild once: `SKIP_MIN_BUILD=1 git pull …`.
 
 **Local checks** (replaces GitHub Actions CI — no Actions minutes used):
 
@@ -155,7 +155,7 @@ With hooks installed, a successful `git push` on `dev` also runs `./scripts/dev-
 
 Requires PHP only. Run before pushing when you want the same build + syntax checks the old workflow ran.
 
-**Rolling dev release** (About → Dev channel): automatic after each stable release and after each `git push` on `dev` when hooks are installed, or run manually:
+**Rolling dev release** (About → Dev channel): automatic after each stable release and after each `git pushdev` on `dev`, or run manually:
 
 ```sh
 ./scripts/dev-release.sh
