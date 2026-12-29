@@ -4540,10 +4540,125 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $title ?></title>
     <?= dirindexFaviconLinkHtml() ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.roste.org" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+    // Display settings that must apply before the first paint. The settings dialog reuses them.
+    var dirindexDisplay = (function() {
+        var root = document.documentElement;
+        var FONT_CSS = {
+            outfit: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap',
+            mono: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap',
+            hyperlegible: 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap',
+            system: ''
+        };
+        var ACCENTS = ['violet', 'blue', 'teal', 'green', 'amber', 'rose'];
+        var DENSITIES = ['compact', 'normal', 'comfortable'];
+
+        function get(key, def) {
+            try { return localStorage.getItem(key) || def; } catch (e) { return def; }
+        }
+        function setClass(prefix, options, value) {
+            options.forEach(function(name) { root.classList.toggle(prefix + name, name === value); });
+        }
+        function normalizeFontFamily(value) {
+            return Object.prototype.hasOwnProperty.call(FONT_CSS, value) ? value : 'outfit';
+        }
+        function normalizeDensity(value) {
+            return DENSITIES.indexOf(value) !== -1 ? value : 'normal';
+        }
+        function normalizeAccent(value) {
+            if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+            return ACCENTS.indexOf(value) !== -1 ? value : 'violet';
+        }
+
+        // The system font needs nothing from Google, so its stylesheet link is left out.
+        function applyFontFamily(value) {
+            value = normalizeFontFamily(value);
+            setClass('family-', Object.keys(FONT_CSS), value);
+            var link = document.getElementById('font-css');
+            var href = FONT_CSS[value];
+            if (href === '') {
+                if (link) link.parentNode.removeChild(link);
+            } else if (link) {
+                if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+            } else if (document.readyState === 'loading') {
+                // Blocks rendering like a normal link, so the page does not flash in a fallback font.
+                document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" id="font-css" href="' + href.replace(/&/g, '&amp;') + '">');
+            } else {
+                link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.id = 'font-css';
+                link.href = href;
+                document.head.appendChild(link);
+            }
+        }
+        function applyDensity(value) {
+            setClass('density-', DENSITIES, normalizeDensity(value));
+        }
+
+        function luminance(rgb) {
+            var c = rgb.map(function(v) {
+                v = v / 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        }
+        function contrast(a, b) {
+            var la = luminance(a);
+            var lb = luminance(b);
+            return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        }
+        function mix(rgb, target, amount) {
+            return rgb.map(function(v) { return Math.round(v * (1 - amount) + target * amount); });
+        }
+        // Move a color toward white (255) or black (0) until it is readable against another one.
+        function readable(rgb, against, target) {
+            for (var step = 0; step < 20; step++) {
+                var candidate = mix(rgb, target, step / 20);
+                if (contrast(candidate, against) >= 4.5) return candidate;
+            }
+            return mix(rgb, target, 1);
+        }
+        function applyAccent(value) {
+            value = normalizeAccent(value);
+            var custom = value.charAt(0) === '#';
+            setClass('accent-', ACCENTS.concat('custom'), custom ? 'custom' : value);
+            if (!custom) return;
+            var rgb = [1, 3, 5].map(function(i) { return parseInt(value.substr(i, 2), 16); });
+            var white = [255, 255, 255];
+            var onLight = readable(rgb, [244, 244, 245], 0);
+            var colors = {
+                '--custom-dark': readable(rgb, [39, 39, 42], 255),
+                '--custom-dark-dim': readable(rgb, white, 0),
+                '--custom-light': onLight,
+                '--custom-light-dim': mix(onLight, 0, 0.25)
+            };
+            Object.keys(colors).forEach(function(name) {
+                root.style.setProperty(name, 'rgb(' + colors[name].join(',') + ')');
+            });
+        }
+
+        var theme = get('dirindex_theme', 'dark');
+        if (theme === 'light' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches)) {
+            root.classList.add('theme-light');
+        }
+        var size = get('dirindex_font', 'md');
+        if (size === 'large') size = 'lg';
+        if (['xs', 'sm', 'lg', 'xl'].indexOf(size) !== -1) root.classList.add('font-' + size);
+        applyFontFamily(get('dirindex_font_family', 'outfit'));
+        applyDensity(get('dirindex_density', 'normal'));
+        applyAccent(get('dirindex_accent', 'violet'));
+
+        return {
+            normalizeFontFamily: normalizeFontFamily,
+            normalizeDensity: normalizeDensity,
+            normalizeAccent: normalizeAccent,
+            applyFontFamily: applyFontFamily,
+            applyDensity: applyDensity,
+            applyAccent: applyAccent
+        };
+    })();
+    </script>
     <link rel="stylesheet" id="hljs-theme" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
     <style>
         :root {
@@ -4552,6 +4667,9 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             --border: #25252a;
             --text: #e4e4e7;
             --text-muted: #71717a;
+            --font-ui: 'Outfit', system-ui, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+            --font-list: var(--font-mono);
             --accent: #a78bfa;
             --accent-dim: #7c3aed;
             --dir-color: #67e8f9;
@@ -4604,6 +4722,23 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             --ft-symlink-broken: #dc2626;
             --hover: #f4f4f5;
         }
+        html.accent-blue { --accent: #60a5fa; --accent-dim: #2563eb; }
+        html.accent-teal { --accent: #2dd4bf; --accent-dim: #0f766e; }
+        html.accent-green { --accent: #4ade80; --accent-dim: #15803d; }
+        html.accent-amber { --accent: #fbbf24; --accent-dim: #b45309; }
+        html.accent-rose { --accent: #fb7185; --accent-dim: #e11d48; }
+        html.accent-custom { --accent: var(--custom-dark); --accent-dim: var(--custom-dark-dim); }
+        html.theme-light.accent-blue { --accent: #2563eb; --accent-dim: #1e40af; }
+        html.theme-light.accent-teal { --accent: #0f766e; --accent-dim: #115e59; }
+        html.theme-light.accent-green { --accent: #15803d; --accent-dim: #166534; }
+        html.theme-light.accent-amber { --accent: #b45309; --accent-dim: #92400e; }
+        html.theme-light.accent-rose { --accent: #e11d48; --accent-dim: #9f1239; }
+        html.theme-light.accent-custom { --accent: var(--custom-light); --accent-dim: var(--custom-light-dim); }
+
+        html.family-mono { --font-ui: var(--font-mono); }
+        html.family-hyperlegible { --font-ui: 'Atkinson Hyperlegible Next', system-ui, sans-serif; --font-list: var(--font-ui); }
+        html.family-system { --font-ui: system-ui, sans-serif; --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; --font-list: var(--font-ui); }
+
         html {
             font-size: 15px;
         }
@@ -4618,7 +4753,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             min-height: 100vh;
             background: var(--bg);
             color: var(--text);
-            font-family: 'Outfit', system-ui, sans-serif;
+            font-family: var(--font-ui);
             font-size: 1rem;
             line-height: 1.5;
         }
@@ -4764,7 +4899,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 6px;
             background: var(--bg);
             color: var(--text);
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-family: var(--font-mono);
             font-size: 0.8rem;
         }
         .modal-share-links {
@@ -4836,7 +4971,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             font-weight: 600;
             font-size: 1.25rem;
             color: var(--text-muted);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-list);
             word-break: break-all;
         }
         h1 strong { color: var(--text); }
@@ -5128,9 +5263,16 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .listing td {
             padding: 0.65rem 1rem;
             border-bottom: 1px solid var(--border);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-list);
             font-size: 0.9rem;
         }
+        .listing td:not(.name) { font-variant-numeric: tabular-nums; }
+        html.density-compact .listing td { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+        html.density-compact .listing-sort-btn { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+        html.density-compact .entry-menu-btn,
+        html.density-compact .entry-open-new { width: 1.45rem; height: 1.45rem; }
+        html.density-comfortable .listing td { padding-top: 1.05rem; padding-bottom: 1.05rem; }
+        html.density-comfortable .listing-sort-btn { padding-top: 1rem; padding-bottom: 1rem; }
         .listing tr:last-child td { border-bottom: none; }
         .listing tr:hover td { background: var(--hover); }
         .listing tr.listing-row-highlight td {
@@ -5231,7 +5373,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; max-width: 95vw; max-height: 85vh; width: 1200px; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
         .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
         .modal-title-wrap { display: flex; align-items: center; gap: 0.45rem; flex: 1; min-width: 0; flex-wrap: wrap; }
-        .modal-title { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .modal-title { font-family: var(--font-list); font-size: 0.9rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .modal-header-actions {
             display: flex;
             align-items: center;
@@ -5270,7 +5412,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .modal-close:hover { color: var(--text); background: var(--hover); }
         .modal-body { overflow: auto; padding: 1rem; flex: 1; min-height: 0; }
         .modal-body pre { margin: 0; font-size: 0.85rem; }
-        .modal-body code { font-family: 'JetBrains Mono', monospace; }
+        .modal-body code { font-family: var(--font-mono); }
         .modal-body .modal-md { display: none; color: var(--text); }
         .modal-body .modal-md.is-visible { display: block; }
         .modal-body .modal-md h1, .modal-body .modal-md h2, .modal-body .modal-md h3,
@@ -5278,7 +5420,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .modal-body .modal-md p { margin: 0.5em 0; line-height: 1.6; }
         .modal-body .modal-md a { color: var(--accent); text-decoration: none; }
         .modal-body .modal-md a:hover { text-decoration: underline; }
-        .modal-body .modal-md :not(pre) > code { font-family: 'JetBrains Mono', monospace; font-size: 0.9em; background: var(--md-code-bg); color: var(--text); padding: 0.15em 0.35em; border-radius: 4px; }
+        .modal-body .modal-md :not(pre) > code { font-family: var(--font-mono); font-size: 0.9em; background: var(--md-code-bg); color: var(--text); padding: 0.15em 0.35em; border-radius: 4px; }
         .modal-body .modal-md pre,
         .modal-body .modal-md pre.hljs { background: var(--md-pre-bg) !important; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; margin: 0.75em 0; overflow: auto; font-size: 0.85rem; line-height: 1.55; max-height: min(60vh, 720px); }
         .modal-body .modal-md pre code { display: block; background: none; padding: 0; white-space: pre; }
@@ -5317,7 +5459,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             color: var(--text-muted);
         }
         .modal-file-meta-value {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-list);
             font-size: 0.85rem;
             color: var(--text);
             word-break: break-word;
@@ -5528,7 +5670,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         }
         .about-meta dd {
             margin: 0;
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-family: var(--font-list);
             font-size: 0.85rem;
             word-break: break-word;
         }
@@ -5664,7 +5806,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 8px;
             background: var(--bg);
             color: var(--text);
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-family: var(--font-list);
             font-size: 0.85rem;
             word-break: break-all;
             line-height: 1.4;
@@ -5711,8 +5853,8 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             font-size: 0.9rem;
         }
         .message-info {
-            background: rgba(124, 58, 237, 0.12);
-            border-color: rgba(124, 58, 237, 0.35);
+            background: color-mix(in srgb, var(--accent-dim) 12%, transparent);
+            border-color: color-mix(in srgb, var(--accent-dim) 35%, transparent);
         }
         .message-success {
             background: rgba(22, 163, 74, 0.14);
@@ -5832,7 +5974,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 8px;
             background: var(--bg);
             color: var(--text);
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-family: var(--font-list);
             font-size: 0.85rem;
             word-break: break-word;
             line-height: 1.4;
@@ -5971,7 +6113,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 999px;
             background: color-mix(in srgb, var(--accent) 14%, transparent);
             color: var(--text);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-list);
             font-size: 0.8rem;
             line-height: 1.3;
         }
@@ -6116,6 +6258,37 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-color: transparent;
             box-shadow: inset 0 0 0 1px var(--accent-dim);
         }
+        .display-swatch {
+            display: inline-block;
+            width: 0.8rem;
+            height: 0.8rem;
+            margin-right: 0.3rem;
+            border-radius: 50%;
+            vertical-align: -0.08em;
+        }
+        .settings-field label.display-segment {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            font-size: 0.82rem;
+        }
+        .settings-field label.display-segment:not(.is-active):not(:hover) { color: var(--text-muted); }
+        .settings-field .display-segment input[type="color"] {
+            width: 1.1rem;
+            height: 1.1rem;
+            padding: 0;
+            border: none;
+            border-radius: 4px;
+            background: none;
+            cursor: pointer;
+        }
+        .settings-field .display-segment input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            accent-color: var(--accent-dim);
+            cursor: pointer;
+        }
         .display-breadcrumb-input {
             max-width: 8rem;
         }
@@ -6156,7 +6329,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .settings-field textarea {
             min-height: 5.5rem;
             resize: vertical;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
             font-size: 0.85rem;
             line-height: 1.45;
         }
@@ -6200,7 +6373,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 4px;
             background: color-mix(in srgb, var(--accent) 12%, transparent);
             color: var(--accent);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
             font-size: 0.92em;
             overflow-wrap: anywhere;
             -webkit-box-decoration-break: clone;
@@ -6245,7 +6418,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         .setup-hero h1 {
             margin: 0;
             color: var(--text);
-            font-family: 'Outfit', system-ui, sans-serif;
+            font-family: var(--font-ui);
             font-size: clamp(2.15rem, 5vw, 4.25rem);
             line-height: 1;
             letter-spacing: -0.045em;
@@ -6281,7 +6454,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             border-radius: 999px;
             background: rgba(124, 58, 237, 0.18);
             color: var(--accent);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
             font-size: 0.9rem;
         }
         .setup-benefit strong {
@@ -6326,7 +6499,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             padding: 0.72rem 0.8rem;
         }
         .setup-form .settings-check-row span code {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
             font-size: 0.82rem;
         }
         .field-help {
@@ -6365,21 +6538,6 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             }
         }
     </style>
-    <script>
-    (function() {
-        try {
-            var theme = localStorage.getItem('dirindex_theme') || 'dark';
-            var light = theme === 'light' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
-            if (light) document.documentElement.classList.add('theme-light');
-            var font = localStorage.getItem('dirindex_font') || 'md';
-            if (font === 'normal') font = 'md';
-            if (font === 'large') font = 'lg';
-            if (font === 'xs' || font === 'sm' || font === 'lg' || font === 'xl') {
-                document.documentElement.classList.add('font-' + font);
-            }
-        } catch (e) {}
-    })();
-    </script>
 </head>
 <body class="<?= trim(($setupNeeded ? 'setup-mode ' : '') . 'has-hero') ?>"<?php if ($openFileForModal): ?><?php if (!empty($openFileForModal['binary'])): ?> data-open-binary="1" data-open-name="<?= h($openFileForModal['name']) ?>"<?php if (!empty($openFileForModal['download_url'])): ?> data-open-download-url="<?= h($openFileForModal['download_url']) ?>"<?php endif; ?><?php if (!empty($openFileForModal['broken_link'])): ?> data-open-broken-link="1"<?php endif; ?><?php if (!empty($openFileForModal['link_target'])): ?> data-open-link-target="<?= h($openFileForModal['link_target']) ?>"<?php endif; ?> data-open-size="<?= h($openFileForModal['size']) ?>" data-open-mtime="<?= h($openFileForModal['mtime']) ?>" data-open-perms="<?= h($openFileForModal['perms'] ?? '') ?>" data-open-type="<?= h($openFileForModal['type'] ?? '') ?>" data-open-icon-html="<?= h($openFileForModal['icon_html']) ?>" data-open-meta-url="<?= h($openFileForModal['meta_url'] ?? '') ?>" data-open-share-path="<?= h($openFileForModal['share_path']) ?>"<?php elseif (!empty($openFileForModal['image'])): ?> data-open-image="1" data-open-image-url="<?= h($openFileForModal['image_url']) ?>" data-open-name="<?= h($openFileForModal['name']) ?>" data-open-url="<?= h($openFileForModal['open_url']) ?>"<?php if (!empty($openFileForModal['download_url'])): ?> data-open-download-url="<?= h($openFileForModal['download_url']) ?>"<?php endif; ?> data-open-size="<?= h($openFileForModal['size'] ?? '') ?>" data-open-mtime="<?= h($openFileForModal['mtime'] ?? '') ?>" data-open-perms="<?= h($openFileForModal['perms'] ?? '') ?>" data-open-type="<?= h($openFileForModal['type'] ?? '') ?>" data-open-meta-url="<?= h($openFileForModal['meta_url'] ?? '') ?>" data-open-share-path="<?= h($openFileForModal['share_path']) ?>"<?php else: ?> data-open-content-url="<?= h($openFileForModal['content_url']) ?>" data-open-name="<?= h($openFileForModal['name']) ?>" data-open-url="<?= h($openFileForModal['open_url']) ?>"<?php if (!empty($openFileForModal['download_url'])): ?> data-open-download-url="<?= h($openFileForModal['download_url']) ?>"<?php endif; ?> data-open-size="<?= h($openFileForModal['size'] ?? '') ?>" data-open-mtime="<?= h($openFileForModal['mtime'] ?? '') ?>" data-open-perms="<?= h($openFileForModal['perms'] ?? '') ?>" data-open-type="<?= h($openFileForModal['type'] ?? '') ?>" data-open-share-path="<?= h($openFileForModal['share_path']) ?>"<?php endif; ?><?php endif; ?><?php if ($openLoginModal): ?> data-open-login="1"<?php endif; ?><?php if ($openAccountModal): ?> data-open-account="1"<?php endif; ?><?php if ($openSettingsModal): ?> data-open-settings="1"<?php if ($settingsPanelFocus !== null): ?> data-settings-panel="<?= h($settingsPanelFocus) ?>"<?php endif; ?><?php endif; ?>>
     <?php if ($setupNeeded): ?>
@@ -6657,23 +6815,23 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                         </button>
                         <div class="listing-col-picker-menu" id="listing-col-picker-menu" role="menu" hidden>
                             <label class="listing-col-picker-option" role="menuitemcheckbox">
-                                <input type="checkbox" id="setting-col-type" checked>
+                                <input type="checkbox" data-col-toggle="type" checked>
                                 Type
                             </label>
                             <label class="listing-col-picker-option" role="menuitemcheckbox">
-                                <input type="checkbox" id="setting-col-size" checked>
+                                <input type="checkbox" data-col-toggle="size" checked>
                                 Size
                             </label>
                             <label class="listing-col-picker-option" role="menuitemcheckbox">
-                                <input type="checkbox" id="setting-col-modified" checked>
+                                <input type="checkbox" data-col-toggle="modified" checked>
                                 Modified
                             </label>
                             <label class="listing-col-picker-option" role="menuitemcheckbox">
-                                <input type="checkbox" id="setting-col-owner" checked>
+                                <input type="checkbox" data-col-toggle="owner" checked>
                                 Owner
                             </label>
                             <label class="listing-col-picker-option" role="menuitemcheckbox">
-                                <input type="checkbox" id="setting-col-perms" checked>
+                                <input type="checkbox" data-col-toggle="perms" checked>
                                 Permissions
                             </label>
                         </div>
@@ -7136,7 +7294,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                     <summary class="settings-panel-summary">
                         <span class="settings-panel-summary-main">
                             <span class="settings-panel-title" id="display-settings-title">Display</span>
-                            <span class="settings-panel-hint">Theme, text size, and breadcrumb separator</span>
+                            <span class="settings-panel-hint">Theme, accent color, font, and file list layout</span>
                         </span>
                     </summary>
                     <div class="settings-panel-body settings-panel-body--display">
@@ -7149,6 +7307,29 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                             </div>
                         </div>
                         <div class="settings-field settings-display-field">
+                            <span class="settings-display-label" id="setting-accent-label">Accent color</span>
+                            <div class="display-segmented" role="group" aria-labelledby="setting-accent-label">
+                                <button type="button" class="display-segment" data-accent-option="violet"><span class="display-swatch" style="background:#8b5cf6" aria-hidden="true"></span>Violet</button>
+                                <button type="button" class="display-segment" data-accent-option="blue"><span class="display-swatch" style="background:#3b82f6" aria-hidden="true"></span>Blue</button>
+                                <button type="button" class="display-segment" data-accent-option="teal"><span class="display-swatch" style="background:#14b8a6" aria-hidden="true"></span>Teal</button>
+                                <button type="button" class="display-segment" data-accent-option="green"><span class="display-swatch" style="background:#22c55e" aria-hidden="true"></span>Green</button>
+                                <button type="button" class="display-segment" data-accent-option="amber"><span class="display-swatch" style="background:#f59e0b" aria-hidden="true"></span>Amber</button>
+                                <button type="button" class="display-segment" data-accent-option="rose"><span class="display-swatch" style="background:#f43f5e" aria-hidden="true"></span>Rose</button>
+                                <label class="display-segment" id="setting-accent-custom-label"><input type="color" id="setting-accent-custom" value="#8b5cf6">Custom</label>
+                            </div>
+                            <span class="settings-help">Custom colors are lightened or darkened when needed to stay readable.</span>
+                        </div>
+                        <div class="settings-field settings-display-field">
+                            <span class="settings-display-label" id="setting-family-label">Font</span>
+                            <div class="display-segmented" role="group" aria-labelledby="setting-family-label">
+                                <button type="button" class="display-segment" data-family-option="outfit">Outfit</button>
+                                <button type="button" class="display-segment" data-family-option="system">System</button>
+                                <button type="button" class="display-segment" data-family-option="mono">Monospace</button>
+                                <button type="button" class="display-segment" data-family-option="hyperlegible">Atkinson Hyperlegible</button>
+                            </div>
+                            <span class="settings-help">System uses your device’s own font and loads nothing from Google Fonts.</span>
+                        </div>
+                        <div class="settings-field settings-display-field">
                             <span class="settings-display-label" id="setting-font-label">Text size</span>
                             <div class="display-segmented" role="group" aria-labelledby="setting-font-label">
                                 <button type="button" class="display-segment" data-font-option="xs">Extra small</button>
@@ -7157,6 +7338,25 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
                                 <button type="button" class="display-segment" data-font-option="lg">Large</button>
                                 <button type="button" class="display-segment" data-font-option="xl">Extra large</button>
                             </div>
+                        </div>
+                        <div class="settings-field settings-display-field">
+                            <span class="settings-display-label" id="setting-density-label">Row density</span>
+                            <div class="display-segmented" role="group" aria-labelledby="setting-density-label">
+                                <button type="button" class="display-segment" data-density-option="compact">Compact</button>
+                                <button type="button" class="display-segment" data-density-option="normal">Normal</button>
+                                <button type="button" class="display-segment" data-density-option="comfortable">Comfortable</button>
+                            </div>
+                        </div>
+                        <div class="settings-field settings-display-field">
+                            <span class="settings-display-label" id="setting-columns-label">Visible columns</span>
+                            <div class="display-segmented" role="group" aria-labelledby="setting-columns-label">
+                                <label class="display-segment"><input type="checkbox" data-col-toggle="type" checked>Type</label>
+                                <label class="display-segment"><input type="checkbox" data-col-toggle="size" checked>Size</label>
+                                <label class="display-segment"><input type="checkbox" data-col-toggle="modified" checked>Modified</label>
+                                <label class="display-segment"><input type="checkbox" data-col-toggle="owner" checked>Owner</label>
+                                <label class="display-segment"><input type="checkbox" data-col-toggle="perms" checked>Permissions</label>
+                            </div>
+                            <span class="settings-help">Same as the Columns button above the file list.</span>
                         </div>
                         <div class="settings-field settings-display-field">
                             <label for="setting-breadcrumb-sep">Breadcrumb separator</label>
@@ -9347,11 +9547,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         var sortResetBtn = document.getElementById('listing-sort-reset');
         var searchInput = document.getElementById('listing-search-input');
         var STORAGE_SORT = 'dirindex_list_sort';
-        var STORAGE_COL_TYPE = 'dirindex_col_type';
-        var STORAGE_COL_SIZE = 'dirindex_col_size';
-        var STORAGE_COL_MODIFIED = 'dirindex_col_modified';
-        var STORAGE_COL_OWNER = 'dirindex_col_owner';
-        var STORAGE_COL_PERMS = 'dirindex_col_perms';
+        var COLUMNS = ['type', 'size', 'modified', 'owner', 'perms'];
         var emptyRow = null;
         var colCount = table.querySelectorAll('thead th').length || 6;
 
@@ -9492,49 +9688,29 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
         }
         // Narrow screens only fit name + size; other columns stay opt-in via the picker.
         var narrowQuery = window.matchMedia('(max-width: 640px)');
-        function applyColumns() {
-            var extraDefault = narrowQuery.matches ? '0' : '1';
-            var showType = getSetting(STORAGE_COL_TYPE, extraDefault) !== '0';
-            var showSize = getSetting(STORAGE_COL_SIZE, '1') !== '0';
-            var showModified = getSetting(STORAGE_COL_MODIFIED, extraDefault) !== '0';
-            var showOwner = getSetting(STORAGE_COL_OWNER, extraDefault) !== '0';
-            var showPerms = getSetting(STORAGE_COL_PERMS, extraDefault) !== '0';
-            table.classList.toggle('listing-hide-type', !showType);
-            table.classList.toggle('listing-hide-size', !showSize);
-            table.classList.toggle('listing-hide-modified', !showModified);
-            table.classList.toggle('listing-hide-owner', !showOwner);
-            table.classList.toggle('listing-hide-perms', !showPerms);
-            var typeCheck = document.getElementById('setting-col-type');
-            var sizeCheck = document.getElementById('setting-col-size');
-            var modCheck = document.getElementById('setting-col-modified');
-            var ownerCheck = document.getElementById('setting-col-owner');
-            var permsCheck = document.getElementById('setting-col-perms');
-            if (typeCheck) {
-                typeCheck.checked = showType;
-                typeCheck.setAttribute('aria-checked', showType ? 'true' : 'false');
-            }
-            if (sizeCheck) {
-                sizeCheck.checked = showSize;
-                sizeCheck.setAttribute('aria-checked', showSize ? 'true' : 'false');
-            }
-            if (modCheck) {
-                modCheck.checked = showModified;
-                modCheck.setAttribute('aria-checked', showModified ? 'true' : 'false');
-            }
-            if (ownerCheck) {
-                ownerCheck.checked = showOwner;
-                ownerCheck.setAttribute('aria-checked', showOwner ? 'true' : 'false');
-            }
-            if (permsCheck) {
-                permsCheck.checked = showPerms;
-                permsCheck.setAttribute('aria-checked', showPerms ? 'true' : 'false');
-            }
+        function columnToggles(col) {
+            return document.querySelectorAll('[data-col-toggle="' + col + '"]');
         }
-        function wireColumnCheckbox(check, storageKey) {
-            if (!check) return;
-            check.addEventListener('change', function() {
-                setSetting(storageKey, check.checked ? '1' : '0');
-                applyColumns();
+        function applyColumns() {
+            COLUMNS.forEach(function(col) {
+                var def = col !== 'size' && narrowQuery.matches ? '0' : '1';
+                var show = getSetting('dirindex_col_' + col, def) !== '0';
+                table.classList.toggle('listing-hide-' + col, !show);
+                columnToggles(col).forEach(function(check) {
+                    check.checked = show;
+                    check.closest('label').classList.toggle('is-active', show);
+                    if (check.closest('[role="menu"]')) check.setAttribute('aria-checked', show ? 'true' : 'false');
+                });
+            });
+        }
+        function wireColumnToggles() {
+            COLUMNS.forEach(function(col) {
+                columnToggles(col).forEach(function(check) {
+                    check.addEventListener('change', function() {
+                        setSetting('dirindex_col_' + col, check.checked ? '1' : '0');
+                        applyColumns();
+                    });
+                });
             });
         }
         function wireColumnPicker() {
@@ -9621,11 +9797,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             searchInput.addEventListener('input', applySearchFilter);
             searchInput.addEventListener('search', applySearchFilter);
         }
-        wireColumnCheckbox(document.getElementById('setting-col-type'), STORAGE_COL_TYPE);
-        wireColumnCheckbox(document.getElementById('setting-col-size'), STORAGE_COL_SIZE);
-        wireColumnCheckbox(document.getElementById('setting-col-modified'), STORAGE_COL_MODIFIED);
-        wireColumnCheckbox(document.getElementById('setting-col-owner'), STORAGE_COL_OWNER);
-        wireColumnCheckbox(document.getElementById('setting-col-perms'), STORAGE_COL_PERMS);
+        wireColumnToggles();
         wireColumnPicker();
 
         applyColumns();
@@ -9638,7 +9810,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
     })();
 
     (function() {
-        var STORAGE = { theme: 'dirindex_theme', font: 'dirindex_font', breadcrumb: 'dirindex_breadcrumb' };
+        var STORAGE = { theme: 'dirindex_theme', font: 'dirindex_font', breadcrumb: 'dirindex_breadcrumb', family: 'dirindex_font_family', density: 'dirindex_density', accent: 'dirindex_accent' };
         var FONT_CLASSES = ['font-xs', 'font-sm', 'font-lg', 'font-xl'];
         var FONT_OPTIONS = ['xs', 'sm', 'md', 'lg', 'xl'];
         var THEME_OPTIONS = ['system', 'light', 'dark'];
@@ -9739,6 +9911,50 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             syncThemeUi(theme);
             syncFontUi(font);
             syncBreadcrumbUi(breadcrumb);
+        }
+
+        // Button groups whose apply functions live in the head script.
+        function wireDisplayGroup(attr, key, def, normalize, apply) {
+            var buttons = Array.prototype.slice.call(document.querySelectorAll('[' + attr + ']'));
+            function sync(value) {
+                buttons.forEach(function(btn) {
+                    var active = btn.getAttribute(attr) === value;
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+            }
+            function choose(value) {
+                value = normalize(value);
+                setSetting(key, value);
+                apply(value);
+                sync(value);
+            }
+            buttons.forEach(function(btn) {
+                btn.addEventListener('click', function() { choose(btn.getAttribute(attr)); });
+            });
+            var saved = normalize(getSetting(key, def));
+            sync(saved);
+            return { saved: saved, choose: choose };
+        }
+        wireDisplayGroup('data-family-option', STORAGE.family, 'outfit', dirindexDisplay.normalizeFontFamily, dirindexDisplay.applyFontFamily);
+        wireDisplayGroup('data-density-option', STORAGE.density, 'normal', dirindexDisplay.normalizeDensity, dirindexDisplay.applyDensity);
+
+        var accentInput = document.getElementById('setting-accent-custom');
+        var accentLabel = document.getElementById('setting-accent-custom-label');
+        function applyAccent(value) {
+            dirindexDisplay.applyAccent(value);
+            if (accentLabel) accentLabel.classList.toggle('is-active', value.charAt(0) === '#');
+        }
+        var accentGroup = wireDisplayGroup('data-accent-option', STORAGE.accent, 'violet', dirindexDisplay.normalizeAccent, applyAccent);
+        if (accentInput) {
+            if (accentGroup.saved.charAt(0) === '#') {
+                accentInput.value = accentGroup.saved;
+                accentLabel.classList.add('is-active');
+            }
+            // Opening the picker selects the shown color; "input" follows changes live.
+            ['click', 'input'].forEach(function(type) {
+                accentInput.addEventListener(type, function() { accentGroup.choose(accentInput.value); });
+            });
         }
 
         themeButtons.forEach(function(btn) {

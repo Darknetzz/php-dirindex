@@ -101,7 +101,7 @@ No automated test suite exists. Verify changes manually in a browser: listing, `
 - **PHP style** — Procedural PHP with named functions (no classes). Use `h()` for HTML escaping. Prefer early `exit` after setting headers for API-style responses.
 - **Config** — Defaults live in `$dirindexConfig`; merge order is defaults → stored settings (SQLite or JSON). Legacy `config.php` keys are imported once if missing from storage. Document new keys in `README.md`.
 - **POST actions** — Use `action` field values (`setup`, `login`, `logout`, `upload`, `create_entry`, `settings`, `account`). Always validate CSRF. Redirect with flash-style message keys via `redirectToCurrentListing`.
-- **Frontend** — Vanilla JS in `<script>` blocks at the bottom of `index.php`. UI preferences (theme, font size, breadcrumb style) use `localStorage`. External CDN: highlight.js only.
+- **Frontend** — Vanilla JS in `<script>` blocks at the bottom of `index.php`. UI preferences (theme, accent, font, density, columns, breadcrumb style) use `localStorage`; the ones that must apply before first paint live in the `dirindexDisplay` head script. Use `--font-ui`, `--font-mono`, `--font-list` and `--accent` in CSS, never a hardcoded font or accent color. External CDN: highlight.js only.
 
 ## Security boundaries
 

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **More display settings** — accent color (six presets or a custom color), font (Outfit, system, monospace, or Atkinson Hyperlegible), and row density; saved in the browser. The system font skips Google Fonts
+- **Visible columns in Settings** — the choices from the Columns button are now also under Settings → Display
+
 ### Changed
 
 - **Settings help text** — paths, file names, and other code values are shown as colored code labels
