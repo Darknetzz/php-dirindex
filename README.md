@@ -172,7 +172,7 @@ php scripts/release.php v1.2.0 "Optional tag message"
 php scripts/release.php --dry-run          # preview only
 ```
 
-The script finalizes `CHANGELOG.md` (moves `[Unreleased]` notes under the new version), commits that update, runs `scripts/build-min.php`, creates an annotated tag (message defaults to that version's CHANGELOG section), pushes `dev` if needed, pushes the tag to GitLab (`origin`), moves `main` to the released commit, waits for the push mirror to copy it to GitHub, then publishes `index.php`, `index.min.php`, and a zip to the GitHub Release page via `gh`. Run it from the `dev` branch. `main` always holds the latest stable release: don't commit to it directly, or the script stops until those commits are merged into `dev`.
+The script finalizes `CHANGELOG.md` (moves `[Unreleased]` notes under the new version), commits that update, runs `scripts/build-min.php`, creates an annotated tag (message defaults to that version's CHANGELOG section), pushes `dev` if needed, pushes the tag to GitLab (`origin`), moves `main` to the released commit, waits for the push mirror to copy the tag to GitHub, then publishes `index.php`, `index.min.php`, and a zip to the GitHub Release page via `gh`. Run it from the `dev` branch. `main` always holds the latest stable release: don't commit to it directly, or the script stops until those commits are merged into `dev`.
 
 Release notes live in [CHANGELOG.md](CHANGELOG.md). Add bullets under `## [Unreleased]` as you make changes.
 
