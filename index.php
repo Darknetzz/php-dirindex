@@ -6452,7 +6452,7 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
             align-items: center;
             justify-content: center;
             border-radius: 999px;
-            background: rgba(124, 58, 237, 0.18);
+            background: color-mix(in srgb, var(--accent-dim) 18%, transparent);
             color: var(--accent);
             font-family: var(--font-mono);
             font-size: 0.9rem;
@@ -9941,16 +9941,20 @@ $title = $setupNeeded ? 'Set up PHP Directory Index' : ($inShareMode ? 'Shared: 
 
         var accentInput = document.getElementById('setting-accent-custom');
         var accentLabel = document.getElementById('setting-accent-custom-label');
+        function syncCustomAccent(value) {
+            if (!accentInput) return;
+            var active = value.charAt(0) === '#';
+            accentLabel.classList.toggle('is-active', active);
+            accentInput.setAttribute('aria-label', active ? 'Custom accent color, selected' : 'Custom accent color');
+        }
         function applyAccent(value) {
             dirindexDisplay.applyAccent(value);
-            if (accentLabel) accentLabel.classList.toggle('is-active', value.charAt(0) === '#');
+            syncCustomAccent(value);
         }
         var accentGroup = wireDisplayGroup('data-accent-option', STORAGE.accent, 'violet', dirindexDisplay.normalizeAccent, applyAccent);
         if (accentInput) {
-            if (accentGroup.saved.charAt(0) === '#') {
-                accentInput.value = accentGroup.saved;
-                accentLabel.classList.add('is-active');
-            }
+            if (accentGroup.saved.charAt(0) === '#') accentInput.value = accentGroup.saved;
+            syncCustomAccent(accentGroup.saved);
             // Opening the picker selects the shown color; "input" follows changes live.
             ['click', 'input'].forEach(function(type) {
                 accentInput.addEventListener(type, function() { accentGroup.choose(accentInput.value); });
